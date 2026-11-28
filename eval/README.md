@@ -73,6 +73,7 @@ SZZ'nin repo bazında doğruluğu %8 (sanic, tornado) ile %29 (scrapy) arasında
 | --- | --- |
 | `results.py` | `docs/results.md` (tüm sonuçlar, güven aralıkları, testler) |
 | `rq1_curve.py` | RQ1 maliyet–recall eğrisi (PR düzeyi, kayan pencere) |
+| `clean_labels.py` | Eğitim etiketleri: mevcut, temiz etiket ve güven ağırlıklı eğitim; RQ1 pencereleri ve doğrulanmış sette karşılaştırma (#109) |
 | `retrieval_eval.py` | RQ2 LLM'siz: hafıza getirme Recall@k ve MRR |
 | `rq2.py` | RQ2 LLM deneyi: hazırlık, koşu, özet (`docs/llm-experiments.md`) |
 | `rq1_triage.py` | RQ1 ucuz LLM triage: hazırlık, koşu, özet |

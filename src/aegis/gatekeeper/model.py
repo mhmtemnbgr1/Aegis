@@ -211,7 +211,14 @@ def train_model(
     x_train = matrix(train, features)
     if imbalance == "smote":
         x_train, y_train = smote(x_train, y_train, seed=seed)
-    estimator.fit(x_train, y_train)
+        estimator.fit(x_train, y_train)
+    elif "weight" in train.columns:
+        # Güven ağırlıklı eğitim (#109): yalnızca pozitifler ağırlık alır, negatifler 1.
+        weights = np.where(y_train, train["weight"].to_numpy(), 1.0)
+        key = "logisticregression__sample_weight" if name == "lr" else "sample_weight"
+        estimator.fit(x_train, y_train, **{key: weights})
+    else:
+        estimator.fit(x_train, y_train)
     model = TrainedModel(name, imbalance, estimator, 0.5, {}, {}, features=features)
 
     y_valid = split.valid["buggy"].to_numpy()
