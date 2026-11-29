@@ -417,7 +417,33 @@ Doğrulanmış set: `eval/labels/dogrulanmis.csv` (#108), `szz-kontrol.csv` (#9)
 
 **Karar:** İki biçim de anlamlı bir fark getirmedi: RQ1 pencerelerinde Wilcoxon p ≥ 0,08, doğrulanmış sette AUC farklarının güven aralıkları 0'ı içeriyor. Ürünün eğitimi değişmez; iki biçim "denendi" olarak kalır (`aegis.gatekeeper.labels`). Doğrulanmış sette üç model de gerçekten hatalı commit'leri SZZ'nin yanlış hatalı dediklerinden neredeyse ayıramıyor (AUC 0,53–0,55, güven aralıkları 0,5'i içeriyor); temiz commit'lerden ayırma da zayıf (AUC ≈ 0,58). Bu, risk modelinin gerçek hatadan çok SZZ'nin suçlama eğilimini (büyük, dağınık değişiklikler) öğrendiğini düşündürüyor; doğrulanmış set küçük olduğu için bu bir gözlemdir, kanıt değil.
 
-## 10. Geçerlilik notları
+## 10. Daha çok repoyla genel model (#110)
+
+Yeni bir repoda yeterli geçmiş yoksa genel model (repolar arası, hedef repoyu hiç görmeden eğitilir) kullanılır. Havuz (a) diğer 5 D1 reposu; havuz (b) bunlara ek olarak aşağıdaki 6 repo. Ölçüm her ikisinde de D1'in aynı test kümeleriyle: commit düzeyinde hedef reponun zaman sıralı test kümesi (§3 ile aynı), PR düzeyinde RQ1'in 25 penceresi (model pencereden önceki commit'lerle eğitilir). LR (tam + hafıza). Kaynak: `eval/general_model.py`.
+
+**Ek repolar** (yalnızca genel modelin eğitim havuzu; D1'e girmez; 2928 bug-inducing commit):
+
+| Repo | Commit | Bug-inducing |
+| --- | --- | --- |
+| celery__celery | 12.598 | 1.713 |
+| encode__httpx | 1.486 | 219 |
+| pallets__click | 2.189 | 214 |
+| pallets__flask | 3.831 | 220 |
+| psf__requests | 4.863 | 355 |
+| python-attrs__attrs | 1.851 | 207 |
+
+| Ölçü | (a) D1 (diğer 5 repo) | (b) D1 + ek repolar | Fark | Wilcoxon p (Holm) |
+| --- | --- | --- | --- | --- |
+| ROC-AUC (commit, 6 repo) | 0,805 | 0,810 | +0,005 | 0,78 |
+| PR-AUC (commit, 6 repo) | 0,300 | 0,320 | +0,020 | 0,38 |
+| Recall@%20 efor (commit, 6 repo) | %65,7 | %67,1 | +1,4 puan | 1,00 |
+| Yakalanan hatalı PR, %10 LLM (25 pencere) | %37,3 | %38,2 | +0,9 puan | 1,00 |
+| Yakalanan hatalı PR, %20 LLM (25 pencere) | %61,0 | %60,6 | -0,4 puan | 1,00 |
+| Yakalanan hatalı PR, %40 LLM (25 pencere) | %84,6 | %83,6 | -1,0 puan | 1,00 |
+
+**Karar:** Ek repolar genel modeli anlamlı biçimde iyileştirmedi (Holm düzeltmeli p ≥ 0,38). PR-AUC 6 reponun 5'inde biraz arttı, PR düzeyindeki paylarda fark yok. Ürünün genel modeli (`models/all`) ve haftalık eğitim D1 ile kalır; ek repolar `.aegis/extra` altında yeniden üretilebilir (`aegis mine <url> --out .aegis/extra`, `aegis index`, `aegis dataset --data .aegis/extra --out .aegis/extra/pool.parquet`).
+
+## 11. Geçerlilik notları
 
 - Etiketler SZZ'ye dayanır; elle kontrolde SZZ eşlemelerinin yalnızca ~%31'i doğru çıktı. Büyütülmüş doğrulama setinde (#108) D1 pozitiflerinin %15,5'i [10,5; 22,3] eşlendiği düzeltmenin hatasını getiriyor; tersine çevrilmiş düzeltmelerin %85'i [74; 92] gerçek hata düzeltmesi. Tüm RQ1 ve RQ2 sayıları bu gürültülü etiketlere göredir. Issue etiketi, taşınan satır ve tarih süzgeçleri bu veride doğruluğu artırmadı ya da veriyi yok etti (`docs/mining-schema.md`, SZZ süzgeçleri).
 - Etiket kalitesi setlerini (#8, #9) tek kişi, iki öneri setini görerek etiketledi; kararların büyük çoğunluğu önerilerle aynı (`docs/mining-schema.md`).

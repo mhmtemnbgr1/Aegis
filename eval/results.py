@@ -7,6 +7,7 @@ Girdiler (önce üretilmiş olmalı):
 - `eval/reports/rq1/curves.json` (`eval/rq1_curve.py`),
 - `eval/reports/retrieval.json` (`eval/retrieval_eval.py`),
 - `eval/reports/clean-labels.json` (`eval/clean_labels.py`; eğitim etiketleri, bölüm 9),
+- `eval/reports/general-model.json` (`eval/general_model.py`; genel model havuzu, bölüm 10),
 - `eval/results/rq1-triage/<model>/summary.md` ve `eval/results/rq2{,-szz}/<model>/summary.md`
   (`eval/rq1_triage.py ozet`, `eval/rq2.py ozet`; LLM'li deneyler, bölüm 7–8).
 
@@ -514,6 +515,33 @@ def section_training_labels() -> list[str]:
     ]
 
 
+def section_general_model() -> list[str]:
+    """Daha çok repoyla genel model (#110), `eval/general_model.py` çıktısından."""
+    path = REPORTS / "general-model.json"
+    if not path.is_file():
+        return []
+    from general_model import report  # aynı klasördeki betik
+
+    return [
+        "## 10. Daha çok repoyla genel model (#110)",
+        "",
+        "Yeni bir repoda yeterli geçmiş yoksa genel model (repolar arası, hedef repoyu hiç "
+        "görmeden eğitilir) kullanılır. Havuz (a) diğer 5 D1 reposu; havuz (b) bunlara ek olarak "
+        "aşağıdaki 6 repo. Ölçüm her ikisinde de D1'in aynı test kümeleriyle: commit düzeyinde "
+        "hedef reponun zaman sıralı test kümesi (§3 ile aynı), PR düzeyinde RQ1'in 25 penceresi "
+        "(model pencereden önceki commit'lerle eğitilir). LR (tam + hafıza). Kaynak: "
+        "`eval/general_model.py`.",
+        "",
+        *report(json.loads(path.read_text("utf-8"))),
+        "",
+        "**Karar:** Ek repolar genel modeli anlamlı biçimde iyileştirmedi (Holm düzeltmeli p ≥ "
+        "0,38). PR-AUC 6 reponun 5'inde biraz arttı, PR düzeyindeki paylarda fark yok. Ürünün "
+        "genel modeli (`models/all`) ve haftalık eğitim D1 ile kalır; ek repolar `.aegis/extra` "
+        "altında yeniden üretilebilir (`aegis mine <url> --out .aegis/extra`, `aegis index`, "
+        "`aegis dataset --data .aegis/extra --out .aegis/extra/pool.parquet`).",
+    ]
+
+
 def main() -> None:
     parts = [
         "# Sonuçlar",
@@ -533,10 +561,11 @@ def main() -> None:
         section_rq1_llm,
         section_rq2_llm,
         section_training_labels,
+        section_general_model,
     ):
         parts += section() + [""]
     parts += [
-        "## 10. Geçerlilik notları",
+        "## 11. Geçerlilik notları",
         "",
         "- Etiketler SZZ'ye dayanır; elle kontrolde SZZ eşlemelerinin yalnızca ~%31'i doğru çıktı. "
         "Büyütülmüş doğrulama setinde (#108) D1 pozitiflerinin %15,5'i [10,5; 22,3] eşlendiği "
