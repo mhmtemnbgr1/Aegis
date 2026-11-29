@@ -450,3 +450,58 @@ def summarize(
         [(*t, adj) for t, adj in zip(det, det_adj, strict=True)],
         [(*t, adj) for t, adj in zip(fa, fa_adj, strict=True)],
     )
+
+
+@dataclass
+class PromptComparison:
+    """Aynı varyantta iki yapılandırma (ör. prompt v2 ve v3), aynı örneklerde (#111)."""
+
+    variant: str
+    buggy: int
+    clean: int
+    detected: tuple[int, int]
+    false_alarms: tuple[int, int]
+    findings: tuple[int, int]
+    detected_test: tuple[int, int, float]
+    """McNemar: (yalnız a'nın tespit ettiği, yalnız b'nin tespit ettiği, p)."""
+    alarm_test: tuple[int, int, float]
+
+
+def compare_runs(
+    samples: Sequence[D2Sample],
+    a: dict[tuple[str, str, str], dict[str, Any]],
+    b: dict[tuple[str, str, str], dict[str, Any]],
+    *,
+    tol: int = LINE_TOLERANCE,
+) -> list[PromptComparison]:
+    """İki koşuyu varyant varyant karşılaştırır; yalnız iki koşuda da başarılı örnekler sayılır."""
+    out = []
+    for v in VARIANTS:
+        keys = [(*sample_key(s), v) for s in samples]
+        both = [
+            (s, k)
+            for s, k in zip(samples, keys, strict=True)
+            if a.get(k, {}).get("status") == "ok" and b.get(k, {}).get("status") == "ok"
+        ]
+        if not both:
+            continue
+        sa = [score_sample(s, a[k]["findings"], tol) for s, k in both]
+        sb = [score_sample(s, b[k]["findings"], tol) for s, k in both]
+        is_buggy = [s.label == "buggy" for s, _ in both]
+        det_a = [x["detected"] for x, bug in zip(sa, is_buggy, strict=True) if bug]
+        det_b = [x["detected"] for x, bug in zip(sb, is_buggy, strict=True) if bug]
+        fa_a = [x["false_alarm"] for x, bug in zip(sa, is_buggy, strict=True) if not bug]
+        fa_b = [x["false_alarm"] for x, bug in zip(sb, is_buggy, strict=True) if not bug]
+        out.append(
+            PromptComparison(
+                variant=v,
+                buggy=len(det_a),
+                clean=len(fa_a),
+                detected=(sum(det_a), sum(det_b)),
+                false_alarms=(sum(fa_a), sum(fa_b)),
+                findings=(sum(x["findings"] for x in sa), sum(x["findings"] for x in sb)),
+                detected_test=mcnemar(det_a, det_b),
+                alarm_test=mcnemar(fa_a, fa_b),
+            )
+        )
+    return out

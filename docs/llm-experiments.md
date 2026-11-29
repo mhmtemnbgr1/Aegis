@@ -13,6 +13,84 @@ ollama pull qwen2.5-coder:1.5b     # RQ1 ucuz triage
 
 Ollama başka bir makinedeyse `OLLAMA_HOST=http://<adres>:11434` ortam değişkeni.
 
+## Prompt v3 denemesi (#111) ve ikinci model (#36) — adım adım
+
+**Neden:** Mevcut 7B sonuçlarında model, hatalı commit'lerin %47'sinde ve temiz commit'lerin %48'inde bulgu veriyor (hafızasız varyant). Yani bulgu vermesi, commit'in hatalı olup olmadığına neredeyse hiç bağlı değil. Güven eşiği bunu düzeltmiyor: eşik 0,8'e ya da 0,9'a çıkınca tespit ve yanlış alarm birlikte düşüyor. Temiz commit'lerdeki bulguların çoğu belirsiz: değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da somut bir hata göstermiyor ("bazı düzenlemeler gerekiyor").
+
+**Ne denenecek:**
+
+1. **Prompt v3 (#111).** v2'ye şunları ekler:
+   - her bulgu için somut bir hata senaryosu şartı (hangi girdi, hangi yanlış sonuç),
+   - "değişikliği anlatmak bulgu değildir" kuralı,
+   - bulgusuz bir iyileştirme örneği.
+
+   v3, v2 ile aynı 120 örnekte karşılaştırılır.
+2. **İkinci model (#36).** Kabul kriteri en az iki LLM istiyor. Farklı bir model ailesinden `llama3.1:8b`, RQ2 ana setinde dört varyantla koşulur.
+
+Kod, veri setleri ve ayarlar önceki koşuyla aynıdır; değişen yalnızca `--prompt` ve `--model`. Bu adımları bir yapay zekâ asistanıyla yürütüyorsanız asistana bu bölümü olduğu gibi verin. Asistan kodu, veri setlerini, prompt'ları ya da ayarları değiştirmemeli; sonuç dosyalarını elle düzenlememelidir.
+
+**0. Ollama ayarı.** Önceki koşudaki 0. adım ([aşağıda](#rq2-yeniden-koşusu-kasım-2026--adım-adım)) uygulandıysa yeniden yapmaya gerek yok.
+
+**1. Depoyu güncelleyin:**
+
+```bash
+git checkout main
+git pull
+uv sync --extra ollama
+ollama pull llama3.1:8b
+ollama list            # qwen2.5-coder:7b ve llama3.1:8b görünmeli
+```
+
+**2. Prompt v3 kuru koşusu (~1 saat, 240 çağrı):**
+
+```bash
+uv run python eval/rq2.py kos --model qwen2.5-coder:7b --prompt v3 --variants none,hybrid --limit 120
+uv run python eval/rq2.py karsilastir --model qwen2.5-coder:7b --a v2 --b v3 --limit 120
+```
+
+Kontrol edin:
+
+- `kos` komutunun son satırı `240 yeni koşu (240 hedef), 0 hata` gibi olmalı. Hataların yarıdan fazlaysa **durun** ve hata mesajını bildirin.
+- `karsilastir` iki satırlık bir tablo yazar (`none`, `hybrid`). Her satırda `Hatalı` ve `Temiz` 60'a yakın olmalı.
+- Sonuçlar `eval/results/rq2/qwen2.5-coder_7b__v3/` altına yazılır. Mevcut v2 sonuçlarına dokunulmaz.
+
+**3. İkinci model, kuru koşu (~15–30 dk, 48 çağrı):**
+
+```bash
+uv run python eval/rq2.py kos --model llama3.1:8b --limit 12
+```
+
+- Son satırda hata sayısı düşük olmalı; hataların yarıdan fazlaysa **durun** ve bildirin.
+- `UYARI: model ekran kartına tam sığmadı` çıkarsa koşu yine geçerlidir, yalnızca yavaştır. İlerleme satırındaki ortalama süre 60 sn/koşuyu geçiyorsa durun ve süreyi bildirin; tam koşu bu hızla birkaç gün sürer.
+
+**4. İkinci model, ana set (~20–30 saat, 2.400 çağrı):**
+
+```bash
+uv run python eval/rq2.py kos --model llama3.1:8b
+uv run python eval/rq2.py ozet --model llama3.1:8b
+uv run python eval/rq2.py karsilastir --model qwen2.5-coder:7b --a v2 --b-model llama3.1:8b --b v2
+```
+
+Szz seti bu model için koşulmaz. Yarıda kalırsa aynı komutu yeniden çalıştırın; tamamlananlar atlanır. Şarj kablosu takılı, uyku kapalı olmalı.
+
+**5. Sonuçları gönderin.** 2. adım bitince ara sonuç olarak gönderilebilir; 4. adım bitince aynı dala eklenir.
+
+```bash
+git checkout -b results/111-36
+git add eval/results/rq2/qwen2.5-coder_7b__v3 eval/results/rq2/llama3.1_8b
+git commit -m "results: prompt v3 trial and second model for RQ2"
+git push -u origin results/111-36
+```
+
+PR açıklamasına şunları yazın:
+
+- makine ve ekran kartı,
+- uyarı çıkıp çıkmadığı,
+- iki koşunun toplam süresi,
+- `kos` çıktılarındaki hata sayıları.
+
+v3 belirgin biçimde daha iyiyse tam koşusu (iki set) ayrıca istenecek; bu yönerge onu kapsamaz.
+
 ## RQ2 yeniden koşusu (Kasım 2026) — adım adım
 
 İlk RQ2 koşusunda (#121) bağlam penceresi ayarlanmamıştı. Ollama varsayılan pencereyi (2048 ya da 4096 token) aşan istemleri hata vermeden kesti; hafızalı varyantların istemleri uzun olduğu için çok daha sık kesildi (revert setinde `none` %6, `hybrid` %56). Bu yüzden RQ2 baştan koşulur. RQ1 triage sonuçları geçerlidir, **RQ1 yeniden koşulmaz**.

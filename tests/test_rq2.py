@@ -12,6 +12,7 @@ import pytest
 from aegis.config import AegisConfig, AgentConfig
 from aegis.experiments.rq2 import (
     MAX_CONSECUTIVE_ERRORS,
+    compare_runs,
     done_keys,
     holm,
     load_results,
@@ -282,3 +283,26 @@ def test_run_stops_after_consecutive_errors(tmp_path: Path) -> None:
         run(samples, lambda s, v: [], out, AegisConfig(), variants=["none"],
             provider_factory=_factory(broken))  # fmt: skip
     assert len(out.read_text("utf-8").splitlines()) == MAX_CONSECUTIVE_ERRORS
+
+
+def test_compare_runs_pairs_samples_and_skips_failed() -> None:
+    clean2 = _sample("clean", "c2")
+
+    def row(findings: list[dict[str, object]], status: str = "ok") -> dict[str, object]:
+        return {"status": status, "findings": findings}
+
+    a = {
+        ("b1", "buggy", "none"): row([FINDING]),
+        ("c1", "clean", "none"): row([FINDING]),
+        ("c2", "clean", "none"): row([FINDING]),
+    }
+    b = {
+        ("b1", "buggy", "none"): row([]),
+        ("c1", "clean", "none"): row([]),
+        ("c2", "clean", "none"): row([], status="error"),  # sayılmaz
+    }
+    [r] = compare_runs([BUGGY, CLEAN, clean2], a, b)
+    assert (r.variant, r.buggy, r.clean) == ("none", 1, 1)
+    assert r.detected == (1, 0) and r.false_alarms == (1, 0) and r.findings == (2, 0)
+    assert r.detected_test[:2] == (1, 0) and r.alarm_test[:2] == (1, 0)
+    assert compare_runs([BUGGY], a, {}) == []
