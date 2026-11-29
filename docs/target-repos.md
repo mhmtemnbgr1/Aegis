@@ -23,6 +23,8 @@ Gatekeeper eğitimi (D1), hafızalı tespit (D2) ve patch onarımı (D3) deneyle
 
 **Ölçülen ancak D1'e alınmayanlar:** [fastapi/fastapi](https://github.com/fastapi/fastapi) (138), [httpie/cli](https://github.com/httpie/cli) (167), yedek [cookiecutter/cookiecutter](https://github.com/cookiecutter/cookiecutter) (156) ve [nvbn/thefuck](https://github.com/nvbn/thefuck) (149) bug-inducing commit üretti; 200 eşiğinin altında kaldılar. [psf/requests](https://github.com/psf/requests) 354 pozitif üretse de BugsInPy kapsamı dışında olduğu için seçim kriteri gereği dahil edilmedi. HTTPie/cli demo fork'u olarak kullanılmaya devam eder, D1 eğitim verisine girmez.
 
+**Genel model için ek repolar (#110, 29 Kasım 2026):** [psf/requests](https://github.com/psf/requests) (355), [pallets/flask](https://github.com/pallets/flask) (220), [pallets/click](https://github.com/pallets/click) (214), [encode/httpx](https://github.com/encode/httpx) (219), [python-attrs/attrs](https://github.com/python-attrs/attrs) (207) ve [celery/celery](https://github.com/celery/celery) (1.713) tüm geçmişleriyle tarandı (`.aegis/extra`). Bunlar D1'e girmez; yalnızca genel modelin eğitim havuzunu genişletme deneyinde kullanıldı. Havuzu genişletmek genel modeli anlamlı biçimde iyileştirmediği için ürün D1 ile kalır (`docs/results.md` §10).
+
 ## Kullanım Planı
 
 - **Pilot (Faz 1, ilk hafta):** `tqdm`. Madencilik, SZZ ve metrikler önce burada doğrulanır.
