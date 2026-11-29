@@ -29,6 +29,11 @@ kaydı olmayan eski satırlar (ilk koşu, istemler kesilmişti) yok sayılır, s
 Ollama sunucusu başka bir makinedeyse `OLLAMA_HOST` ortam değişkeni.
 `--limit`, repolar ve sınıflar arasında sırayla seçilen ilk N örneği koşturur; kuru koşu tam
 koşunun bir alt kümesi olduğundan sonuçlar tekrar kullanılır.
+
+`--prompt v3` başka bir prompt sürümünü dener; sonuçlar ayrı klasöre yazılır
+(`<model>__v3`). İki koşu (prompt ya da model) aynı örneklerde `karsilastir` ile eşleştirilir:
+
+    uv run python eval/rq2.py karsilastir --model qwen2.5-coder:7b --a v2 --b v3 --limit 120
 """
 
 import argparse
@@ -38,11 +43,13 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from aegis.config import AegisConfig, AgentConfig
+from aegis.agents.prompts import DEFAULT_VERSION
+from aegis.config import AegisConfig, AgentConfig, ReviewConfig
 from aegis.experiments.rq2 import (
     DEFAULT_VARIANTS,
     LINE_TOLERANCE,
     VARIANTS,
+    compare_runs,
     load_results,
     prepare_memory,
     read_memory,
@@ -84,8 +91,12 @@ def interleaved(samples: list[D2Sample]) -> list[D2Sample]:
     return out
 
 
-def model_dir(model: str, name: str = "revert") -> Path:
-    return paths(name)[3] / model.replace(":", "_").replace("/", "_")
+def model_dir(model: str, name: str = "revert", prompt: str = DEFAULT_VERSION) -> Path:
+    """Sonuç klasörü; varsayılan dışındaki prompt sürümleri ayrı klasöre (`<model>__v3`)."""
+    folder = model.replace(":", "_").replace("/", "_")
+    if prompt != DEFAULT_VERSION:
+        folder += f"__{prompt}"
+    return paths(name)[3] / folder
 
 
 def cmd_prepare(args: argparse.Namespace) -> None:
@@ -135,7 +146,8 @@ def cmd_run(args: argparse.Namespace) -> None:
                 timeout_seconds=TIMEOUT_SECONDS,
                 num_ctx=NUM_CTX,
             )
-        }
+        },
+        review=ReviewConfig(prompt_version=args.prompt),
     )
     d2, memory, cards, _ = paths(args.set)
     samples = interleaved(read_d2(d2))
@@ -147,7 +159,7 @@ def cmd_run(args: argparse.Namespace) -> None:
     unknown = set(variants) - set(VARIANTS)
     if unknown:
         raise SystemExit(f"bilinmeyen varyant: {', '.join(sorted(unknown))}")
-    out = model_dir(args.model, args.set) / "results.jsonl"
+    out = model_dir(args.model, args.set, args.prompt) / "results.jsonl"
     total = len(samples) * len(variants)
     started = time.perf_counter()
     seen = [0]
@@ -187,18 +199,22 @@ def _pct(x: float) -> str:
 
 def cmd_summary(args: argparse.Namespace) -> None:
     d2 = paths(args.set)[0]
-    samples = read_d2(d2)
-    folder = model_dir(args.model, args.set)
+    samples = interleaved(read_d2(d2))
+    if args.limit:
+        samples = samples[: args.limit]
+    folder = model_dir(args.model, args.set, args.prompt)
     results = load_results(folder / "results.jsonl")
     if args.set != "revert":
         # Temiz örnekler iki sette aynı: sonuçları ana setten.
         main = read_d2(paths("revert")[0])
         samples += [s for s in main if s.label == "clean"]
-        main_results = model_dir(args.model) / "results.jsonl"
+        main_results = model_dir(args.model, prompt=args.prompt) / "results.jsonl"
         if main_results.is_file():
             results |= {k: v for k, v in load_results(main_results).items() if k[1] == "clean"}
     lines = [
-        f"# RQ2 sonuçları ({args.set} seti) — {args.model}",
+        f"# RQ2 sonuçları ({args.set} seti) — {args.model}"
+        + (f", prompt {args.prompt}" if args.prompt != DEFAULT_VERSION else "")
+        + (f", ilk {args.limit} örnek" if args.limit else ""),
         "",
         f"`eval/rq2.py ozet` ile üretilir. Satır eşleşme toleransı ±{args.tol}. Yalnız tüm "
         "varyantlarda başarılı sonucu olan örnekler sayılır (eşleştirilmiş tasarım).",
@@ -248,7 +264,52 @@ def cmd_summary(args: argparse.Namespace) -> None:
                 *(f"| {c} | {a} | {b} | {p:.3f} | {adj:.3f} |" for c, a, b, p, adj in table),
             ]
         lines.append("")
-    (folder / "summary.md").write_text("\n".join(lines) + "\n", "utf-8")
+    name = f"summary-limit{args.limit}.md" if args.limit else "summary.md"
+    (folder / name).write_text("\n".join(lines) + "\n", "utf-8")
+    print("\n".join(lines))
+
+
+def cmd_compare(args: argparse.Namespace) -> None:
+    """İki koşuyu (prompt sürümü ya da model) aynı örneklerde karşılaştırır (#111)."""
+    samples = interleaved(read_d2(paths("revert")[0]))
+    if args.limit:
+        samples = samples[: args.limit]
+    b_model = args.b_model or args.model
+    a_dir = model_dir(args.model, prompt=args.a)
+    b_dir = model_dir(b_model, prompt=args.b)
+    for folder in (a_dir, b_dir):
+        if not (folder / "results.jsonl").is_file():
+            raise SystemExit(f"{folder / 'results.jsonl'} yok; önce `kos` komutunu çalıştırın.")
+    rows = compare_runs(
+        samples,
+        load_results(a_dir / "results.jsonl"),
+        load_results(b_dir / "results.jsonl"),
+        tol=args.tol,
+    )
+    scope = f"ilk {args.limit}" if args.limit else "tümü"
+    lines = [
+        f"# Karşılaştırma (revert seti): a = {args.model} {args.a}, b = {b_model} {args.b}",
+        "",
+        f"`eval/rq2.py karsilastir` ile üretilir. Örnekler: {scope}; "
+        f"yalnız iki koşuda da başarılı olanlar sayılır. Satır toleransı ±{args.tol}. "
+        "Tespit: hatalı satırı gösteren bulgu; yanlış alarm: temiz commit'te en az bir bulgu.",
+        "",
+        "| Varyant | Hatalı | Temiz | Tespit a | Tespit b | McNemar p | Yanlış alarm a | "
+        "Yanlış alarm b | McNemar p | Bulgu a | Bulgu b |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in rows:
+        lines.append(
+            f"| {r.variant} | {r.buggy} | {r.clean} | {r.detected[0]} | {r.detected[1]} | "
+            f"{r.detected_test[2]:.3f} | {r.false_alarms[0]} | {r.false_alarms[1]} | "
+            f"{r.alarm_test[2]:.3f} | {r.findings[0]} | {r.findings[1]} |"
+        )
+    if not rows:
+        lines.append("\nİki koşuda ortak sonuç yok.")
+    b_dir.mkdir(parents=True, exist_ok=True)
+    suffix = f"-limit{args.limit}" if args.limit else ""
+    out = b_dir / f"compare-{args.model.replace(':', '_')}-{args.a}{suffix}.md"
+    out.write_text("\n".join(lines) + "\n", "utf-8")
     print("\n".join(lines))
 
 
@@ -267,12 +328,23 @@ def main() -> None:
     p.add_argument("--variants", default=",".join(DEFAULT_VARIANTS))
     p.add_argument("--limit", type=int, default=0, help="yalnız ilk N örnek (kuru koşu)")
     p.add_argument("--repo", default="", help="yalnız bu repo (ör. tqdm__tqdm)")
+    p.add_argument("--prompt", default=DEFAULT_VERSION, help="prompt sürümü (ör. v3)")
     p.set_defaults(func=cmd_run)
     p = sub.add_parser("ozet", help="tablolar ve McNemar testleri")
     p.add_argument("--model", default="qwen2.5-coder:7b")
     p.add_argument("--set", choices=sorted(SETS), default="revert")
     p.add_argument("--tol", type=int, default=LINE_TOLERANCE)
+    p.add_argument("--prompt", default=DEFAULT_VERSION, help="prompt sürümü (ör. v3)")
+    p.add_argument("--limit", type=int, default=0, help="yalnız ilk N örnek (kuru koşu)")
     p.set_defaults(func=cmd_summary)
+    p = sub.add_parser("karsilastir", help="iki koşu (prompt ya da model), aynı örneklerde")
+    p.add_argument("--model", default="qwen2.5-coder:7b")
+    p.add_argument("--a", default=DEFAULT_VERSION, help="ilk koşunun prompt sürümü")
+    p.add_argument("--b", default="v3", help="ikinci koşunun prompt sürümü")
+    p.add_argument("--b-model", default="", help="ikinci koşunun modeli (boşsa --model)")
+    p.add_argument("--limit", type=int, default=0, help="yalnız ilk N örnek")
+    p.add_argument("--tol", type=int, default=LINE_TOLERANCE)
+    p.set_defaults(func=cmd_compare)
     args = parser.parse_args()
     args.func(args)
 

@@ -41,6 +41,17 @@ def test_load_prompts_v1() -> None:
         load_prompts("v999")
 
 
+def test_prompt_v3_keeps_v2_rules_and_adds_examples() -> None:
+    v2, v3 = load_prompts("v2"), load_prompts("v3")
+    assert v3.user == v2.user  # yalnız sistem metni ve örnekler değişir (#111)
+    for section in ("## Untrusted input", "## Bug-fix memory", "## Evidence and line rules"):
+        assert section in v3.system
+    assert "failure scenario" in v3.system
+    outputs = re.findall(r"^Output:\n(\{.*\})$", v3.examples, re.MULTILINE)
+    parsed = [AnalysisOutput.model_validate_json(o) for o in outputs]
+    assert [len(o.findings) for o in parsed] == [1, 0, 0]
+
+
 def test_few_shot_examples_match_schema() -> None:
     outputs = re.findall(r"^Output:\n(\{.*\})$", load_prompts().examples, re.MULTILINE)
     assert len(outputs) == 2
