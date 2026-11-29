@@ -393,7 +393,31 @@ Her örnek dört varyantla incelendi: hafızasız (`none`), alakasız kartlar (`
 | hybrid − vector | 0 | 2 | 0.500 | 1.000 |
 
 
-## 9. Geçerlilik notları
+## 9. Eğitim etiketleri (#109)
+
+Değerlendirme etiketleri (D1) aynı kalır; yalnızca eğitim etiketleri değişir. **Temiz etiket:** yalnızca başlığında düzeltme anahtar kelimesi geçen fix'lerin SZZ eşlemeleri pozitif (`fix_subject_only`). **Güven ağırlıklı:** etiketler aynı, pozitifin ağırlığı `max 1 / (fix'in suçladığı commit sayısı)`. Kaynak: `eval/clean_labels.py`.
+
+**RQ1 pencereleri** (25 pencere; ölçüm D1'in SZZ etiketleriyle; LR tam + hafıza). Hücre: yakalanan hatalı PR oranı, pencere ortalaması; fark `szz`'ye göre, Wilcoxon p:
+
+| Eğitim | Eğitimde pozitif (ort.) | %10 LLM | %20 LLM | %40 LLM |
+| --- | --- | --- | --- | --- |
+| Mevcut (SZZ) | 339 | %37,6 | %59,1 | %82,0 |
+| Temiz etiket (başlık kuralı) | 246 | %36,0 (-1,6; p 0,08) | %58,7 (-0,4; p 0,80) | %82,0 (-0,0; p 0,96) |
+| Güven ağırlıklı | 339 | %37,5 (-0,1; p 0,86) | %58,7 (-0,4; p 0,67) | %83,0 (+1,0; p 0,11) |
+
+**Doğrulanmış set** (52 gerçekten hatalı, 182 SZZ'nin yanlış hatalı dediği, 81 temiz commit; repolar arası model; %95 bootstrap GA):
+
+| Eğitim | AUC: hatalı – SZZ yanlış | Fark (`szz`'ye göre) | AUC: hatalı – temiz | Fark (`szz`'ye göre) |
+| --- | --- | --- | --- | --- |
+| Mevcut (SZZ) | 0,533 [0,444; 0,619] | – | 0,583 [0,481; 0,680] | – |
+| Temiz etiket (başlık kuralı) | 0,545 [0,457; 0,630] | +0,012 [-0,020; +0,045] | 0,579 [0,477; 0,675] | -0,004 [-0,041; +0,031] |
+| Güven ağırlıklı | 0,548 [0,460; 0,632] | +0,015 [-0,004; +0,034] | 0,594 [0,492; 0,690] | +0,010 [-0,012; +0,033] |
+
+Doğrulanmış set: `eval/labels/dogrulanmis.csv` (#108), `szz-kontrol.csv` (#9) ve `d2-kontrol.csv` (#69); çelişen ve D1'de olmayan commit'ler çıkarıldı. "SZZ yanlış": SZZ'nin hatalı dediği ama kontrol edilen eşlemesi yanlış çıkan commit (başka bir hatayı getiriyor olabilir).
+
+**Karar:** İki biçim de anlamlı bir fark getirmedi: RQ1 pencerelerinde Wilcoxon p ≥ 0,08, doğrulanmış sette AUC farklarının güven aralıkları 0'ı içeriyor. Ürünün eğitimi değişmez; iki biçim "denendi" olarak kalır (`aegis.gatekeeper.labels`). Doğrulanmış sette üç model de gerçekten hatalı commit'leri SZZ'nin yanlış hatalı dediklerinden neredeyse ayıramıyor (AUC 0,53–0,55, güven aralıkları 0,5'i içeriyor); temiz commit'lerden ayırma da zayıf (AUC ≈ 0,58). Bu, risk modelinin gerçek hatadan çok SZZ'nin suçlama eğilimini (büyük, dağınık değişiklikler) öğrendiğini düşündürüyor; doğrulanmış set küçük olduğu için bu bir gözlemdir, kanıt değil.
+
+## 10. Geçerlilik notları
 
 - Etiketler SZZ'ye dayanır; elle kontrolde SZZ eşlemelerinin yalnızca ~%31'i doğru çıktı. Büyütülmüş doğrulama setinde (#108) D1 pozitiflerinin %15,5'i [10,5; 22,3] eşlendiği düzeltmenin hatasını getiriyor; tersine çevrilmiş düzeltmelerin %85'i [74; 92] gerçek hata düzeltmesi. Tüm RQ1 ve RQ2 sayıları bu gürültülü etiketlere göredir. Issue etiketi, taşınan satır ve tarih süzgeçleri bu veride doğruluğu artırmadı ya da veriyi yok etti (`docs/mining-schema.md`, SZZ süzgeçleri).
 - Etiket kalitesi setlerini (#8, #9) tek kişi, iki öneri setini görerek etiketledi; kararların büyük çoğunluğu önerilerle aynı (`docs/mining-schema.md`).

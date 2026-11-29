@@ -6,6 +6,7 @@ Girdiler (önce üretilmiş olmalı):
 - `eval/reports/train-<repo>-none.json` ve `...-none-cross.json` (`aegis train`, repo içi / repolar arası),
 - `eval/reports/rq1/curves.json` (`eval/rq1_curve.py`),
 - `eval/reports/retrieval.json` (`eval/retrieval_eval.py`),
+- `eval/reports/clean-labels.json` (`eval/clean_labels.py`; eğitim etiketleri, bölüm 9),
 - `eval/results/rq1-triage/<model>/summary.md` ve `eval/results/rq2{,-szz}/<model>/summary.md`
   (`eval/rq1_triage.py ozet`, `eval/rq2.py ozet`; LLM'li deneyler, bölüm 7–8).
 
@@ -480,6 +481,39 @@ def section_rq2_llm() -> list[str]:
     return out
 
 
+def section_training_labels() -> list[str]:
+    """Temiz etiketle ve güven ağırlıklı eğitim (#109), `eval/clean_labels.py` çıktısından."""
+    path = REPORTS / "clean-labels.json"
+    if not path.is_file():
+        return []
+    from clean_labels import report  # aynı klasördeki betik; sklearn yalnızca burada gerekir
+
+    return [
+        "## 9. Eğitim etiketleri (#109)",
+        "",
+        "Değerlendirme etiketleri (D1) aynı kalır; yalnızca eğitim etiketleri değişir. **Temiz "
+        "etiket:** yalnızca başlığında düzeltme anahtar kelimesi geçen fix'lerin SZZ eşlemeleri "
+        "pozitif (`fix_subject_only`). **Güven ağırlıklı:** etiketler aynı, pozitifin ağırlığı "
+        "`max 1 / (fix'in suçladığı commit sayısı)`. Kaynak: `eval/clean_labels.py`.",
+        "",
+        *report(json.loads(path.read_text("utf-8"))),
+        "",
+        "Doğrulanmış set: `eval/labels/dogrulanmis.csv` (#108), `szz-kontrol.csv` (#9) ve "
+        "`d2-kontrol.csv` (#69); çelişen ve D1'de olmayan commit'ler çıkarıldı. \"SZZ yanlış\": "
+        "SZZ'nin hatalı dediği ama kontrol edilen eşlemesi yanlış çıkan commit (başka bir hatayı "
+        "getiriyor olabilir).",
+        "",
+        "**Karar:** İki biçim de anlamlı bir fark getirmedi: RQ1 pencerelerinde Wilcoxon p ≥ 0,08, "
+        "doğrulanmış sette AUC farklarının güven aralıkları 0'ı içeriyor. Ürünün eğitimi değişmez; "
+        'iki biçim "denendi" olarak kalır (`aegis.gatekeeper.labels`). Doğrulanmış sette üç model '
+        "de gerçekten hatalı commit'leri SZZ'nin yanlış hatalı dediklerinden neredeyse ayıramıyor "
+        "(AUC 0,53–0,55, güven aralıkları 0,5'i içeriyor); temiz commit'lerden ayırma da zayıf "
+        "(AUC ≈ 0,58). Bu, risk modelinin gerçek hatadan çok SZZ'nin suçlama eğilimini (büyük, "
+        "dağınık değişiklikler) öğrendiğini düşündürüyor; doğrulanmış set küçük olduğu için bu bir "
+        "gözlemdir, kanıt değil.",
+    ]
+
+
 def main() -> None:
     parts = [
         "# Sonuçlar",
@@ -498,10 +532,11 @@ def main() -> None:
         section_d4,
         section_rq1_llm,
         section_rq2_llm,
+        section_training_labels,
     ):
         parts += section() + [""]
     parts += [
-        "## 9. Geçerlilik notları",
+        "## 10. Geçerlilik notları",
         "",
         "- Etiketler SZZ'ye dayanır; elle kontrolde SZZ eşlemelerinin yalnızca ~%31'i doğru çıktı. "
         "Büyütülmüş doğrulama setinde (#108) D1 pozitiflerinin %15,5'i [10,5; 22,3] eşlendiği "
