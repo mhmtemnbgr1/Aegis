@@ -393,6 +393,56 @@ Her örnek dört varyantla incelendi: hafızasız (`none`), alakasız kartlar (`
 | hybrid − vector | 0 | 2 | 0.500 | 1.000 |
 
 
+### 8.3. Bulgu doğruluğu (#111)
+
+Revert setinin 582 örneği (288 hatalı, 294 temiz; tüm varyantlarda başarılı olanlar). "Bulgu var": en az bir bulgu; "isabet": bulgulardan biri beklenen hatalı satıra ±3 satır yakın. Kaynak: `eval/results/rq2/` (LLM'siz analiz).
+
+| Varyant | Bulgu var (hatalı) | Bulgu var (temiz) | İsabet (hatalı) | Bulgu/commit (hatalı / temiz) |
+| --- | --- | --- | --- | --- |
+| none | 136/288 (%47) | 144/294 (%49) | 130/288 (%45) | 0,56 / 0,64 |
+| placebo | 122/288 (%42) | 127/294 (%43) | 117/288 (%41) | 0,53 / 0,56 |
+| vector | 112/288 (%39) | 130/294 (%44) | 106/288 (%37) | 0,44 / 0,53 |
+| hybrid | 109/288 (%38) | 122/294 (%41) | 107/288 (%37) | 0,42 / 0,52 |
+
+**Güven eşiği** (hafızasız varyant; düşük güvenli bulgular atılır):
+
+| Güven ≥ | Bulgu var (hatalı) | Bulgu var (temiz) | İsabet (hatalı) |
+| --- | --- | --- | --- |
+| 0,5 | 136/288 (%47) | 144/294 (%49) | 130/288 (%45) |
+| 0,7 | 135/288 (%47) | 143/294 (%49) | 129/288 (%45) |
+| 0,8 | 117/288 (%41) | 109/294 (%37) | 114/288 (%40) |
+| 0,9 | 73/288 (%25) | 65/294 (%22) | 71/288 (%25) |
+
+**Kategoriye göre** (hafızasız varyant):
+
+| Kategori | Bulgu (hatalı) | Bulgu (temiz) | Hatalı satıra isabet eden |
+| --- | --- | --- | --- |
+| api-misuse | 63 | 97 | 59/63 (%94) |
+| bug | 37 | 36 | 36/37 (%97) |
+| security | 23 | 12 | 23/23 (%100) |
+| error-handling | 16 | 14 | 15/16 (%94) |
+| resource-leak | 5 | 16 | 4/5 (%80) |
+| regression | 7 | 6 | 7/7 (%100) |
+| concurrency | 4 | 6 | 3/4 (%75) |
+| performance | 6 | 2 | 4/6 (%67) |
+
+**Değişiklik boyutuna göre** (eklenen kaynak satırı; hafızasız varyant):
+
+| Eklenen satır | Bulgu var (hatalı) | Bulgu var (temiz) | İsabet (hatalı) |
+| --- | --- | --- | --- |
+| ≤ 10 | 114/239 (%48) | 42/90 (%47) | 109/239 (%46) |
+| 11–50 | 18/43 (%42) | 72/136 (%53) | 17/43 (%40) |
+| > 50 | 4/6 (%67) | 30/68 (%44) | 4/6 (%67) |
+
+**Sonuç:**
+
+- **Ayırt etme yok:** Model hatalı ve temiz commit'lerde neredeyse aynı oranda bulgu veriyor (her varyantta fark 5 puandan az). Aynı boyuttaki küçük değişikliklerde (≤ 10 satır) de fark yok. Yani bir bulgunun varlığı, commit'in hatalı olduğuna dair bilgi taşımıyor.
+- **İsabet oranı yanıltıcı:** Hatalı örneklerdeki bulguların ~%95'i hatalı satıra ±3 satır yakın. Ama bu örneklerin çoğu küçük (≤ 10 satır); değişen satırları gösteren hemen her bulgu isabet sayılıyor. §8.1'deki yüksek precision bu yüzden iyimser.
+- **Güven eşiği işe yaramıyor:** Eşik yükselince hatalı ve temiz commit'lerdeki bulgular birlikte azalıyor; ayırt etme düzelmiyor. Model güveni çoğunlukla 0,8–0,9 veriyor.
+- **Yanlış alarmların türü:** Temiz commit'lerdeki bulguların en büyük kısmı `api-misuse`. Örnek başlıklar değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da somut bir hata göstermiyor ("Kodun doğru çalışması için bazı düzenlemeler gerekiyor").
+
+**Karar:** Ürün hiçbir PR'ı engellemez; LLM bulguları PR yorumunda yalnızca öneri olarak görünür (check sonucu `success` ya da `neutral`). Bu sonuçlar bulguların inceleyen için ipucu olduğunu, karar ölçütü olmadığını gösteriyor. Ürünün varsayılanı değişmez (prompt v2, güven alt sınırı 0,5). Bu sorunu hedefleyen prompt v3 (`src/aegis/agents/prompts/v3/`; bulgudan önce somut hata senaryosu şartı) ve koşu yönergesi hazır (`docs/llm-experiments.md`) ama koşulmadı; etkisi ölçülmedi.
+
 ## 9. Eğitim etiketleri (#109)
 
 Değerlendirme etiketleri (D1) aynı kalır; yalnızca eğitim etiketleri değişir. **Temiz etiket:** yalnızca başlığında düzeltme anahtar kelimesi geçen fix'lerin SZZ eşlemeleri pozitif (`fix_subject_only`). **Güven ağırlıklı:** etiketler aynı, pozitifin ağırlığı `max 1 / (fix'in suçladığı commit sayısı)`. Kaynak: `eval/clean_labels.py`.
@@ -449,5 +499,5 @@ Yeni bir repoda yeterli geçmiş yoksa genel model (repolar arası, hedef repoyu
 - Etiket kalitesi setlerini (#8, #9) tek kişi, iki öneri setini görerek etiketledi; kararların büyük çoğunluğu önerilerle aynı (`docs/mining-schema.md`).
 - Hafızanın vektör kolu nöral değil LSA'dır (yerel LLM kurulmadı).
 - Fix sınıflandırıcısı aynı 200 commit üzerinde ayarlandı; precision/recall iyimserdir.
-- LLM'li deneyler (bölüm 7–8) tek model ve tek koşudur (sıcaklık 0); başka model ya da prompt sonuçları değiştirebilir. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş tasarım gereği o örneğin tüm varyantlarıyla birlikte dışarıda kalır.
+- LLM'li deneyler (bölüm 7–8) tek model ve tek koşudur (sıcaklık 0); başka model ya da prompt sonuçları değiştirebilir. RQ2'nin ikinci modelle koşusu (#36) yapılmadı; yönergesi `docs/llm-experiments.md` içinde hazır. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş tasarım gereği o örneğin tüm varyantlarıyla birlikte dışarıda kalır.
 - RQ2'nin doğrulanmış alt kümesinde (#69) revert setinin hatalı örneği yoktur; alt küme küçüktür (33–43 örnek) ve yalnızca yön gösterir.

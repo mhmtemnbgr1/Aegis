@@ -15,7 +15,9 @@ Ollama başka bir makinedeyse `OLLAMA_HOST=http://<adres>:11434` ortam değişke
 
 ## Prompt v3 denemesi (#111) ve ikinci model (#36) — adım adım
 
-**Neden:** Mevcut 7B sonuçlarında model, hatalı commit'lerin %47'sinde ve temiz commit'lerin %48'inde bulgu veriyor (hafızasız varyant). Yani bulgu vermesi, commit'in hatalı olup olmadığına neredeyse hiç bağlı değil. Güven eşiği bunu düzeltmiyor: eşik 0,8'e ya da 0,9'a çıkınca tespit ve yanlış alarm birlikte düşüyor. Temiz commit'lerdeki bulguların çoğu belirsiz: değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da somut bir hata göstermiyor ("bazı düzenlemeler gerekiyor").
+> **Durum:** İsteğe bağlı; koşulmadı. Proje bu iki koşu olmadan tamamlandı. Bulgu doğruluğu analizi mevcut sonuçlarla yapıldı (`docs/results.md` §8.3). Aşağıdaki adımlar, ileride koşmak isteyen için hazır bırakıldı.
+
+**Neden:** Mevcut 7B sonuçlarında model, hatalı commit'lerin %47'sinde ve temiz commit'lerin %49'unda bulgu veriyor (hafızasız varyant). Yani bulgu vermesi, commit'in hatalı olup olmadığına neredeyse hiç bağlı değil. Güven eşiği bunu düzeltmiyor: eşik 0,8'e ya da 0,9'a çıkınca tespit ve yanlış alarm birlikte düşüyor. Temiz commit'lerdeki bulguların çoğu belirsiz: değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da somut bir hata göstermiyor ("bazı düzenlemeler gerekiyor").
 
 **Ne denenecek:**
 
