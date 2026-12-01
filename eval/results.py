@@ -479,7 +479,133 @@ def section_rq2_llm() -> list[str]:
     for title, path in paths:
         if path.is_file():
             out += ["", f"### {title}", *_summary_body(path, 2)]
-    return out
+    return out + _finding_accuracy()
+
+
+def _finding_accuracy() -> list[str]:
+    """LLM bulgularının doğruluğu (#111): revert setinin mevcut sonuçlarından, LLM'siz analiz."""
+    from aegis.experiments.rq2 import VARIANTS, load_results, sample_key, score_sample
+    from aegis.mining.d2 import read_d2
+
+    path = RESULTS / "rq2" / REVIEW_MODEL.replace(":", "_") / "results.jsonl"
+    d2 = Path("eval/datasets/d2.jsonl")
+    if not path.is_file() or not d2.is_file():
+        return []
+    results = load_results(path)
+    samples = read_d2(d2)
+    variants = [v for v in VARIANTS if any(k[2] == v for k in results)]
+    done = [
+        s
+        for s in samples
+        if all(results.get((*sample_key(s), v), {}).get("status") == "ok" for v in variants)
+    ]
+    buggy = [s for s in done if s.label == "buggy"]
+    clean = [s for s in done if s.label == "clean"]
+
+    def found(s: object, v: str, threshold: float = 0.0) -> list[dict[str, object]]:
+        row = results[(*sample_key(s), v)]  # type: ignore[arg-type]
+        return [f for f in row["findings"] if float(f["confidence"]) >= threshold]
+
+    def share(n: int, total: int) -> str:
+        return f"{n}/{total} (%{100 * n / max(total, 1):.0f})"
+
+    out = [
+        "",
+        "### 8.3. Bulgu doğruluğu (#111)",
+        "",
+        f"Revert setinin {len(done)} örneği ({len(buggy)} hatalı, {len(clean)} temiz; tüm "
+        'varyantlarda başarılı olanlar). "Bulgu var": en az bir bulgu; "isabet": bulgulardan '
+        "biri beklenen hatalı satıra ±3 satır yakın. Kaynak: `eval/results/rq2/` (LLM'siz analiz).",
+        "",
+        "| Varyant | Bulgu var (hatalı) | Bulgu var (temiz) | İsabet (hatalı) | Bulgu/commit "
+        "(hatalı / temiz) |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for v in variants:
+        hit = sum(score_sample(s, found(s, v))["detected"] for s in buggy)
+        out.append(
+            f"| {v} | {share(sum(bool(found(s, v)) for s in buggy), len(buggy))} | "
+            f"{share(sum(bool(found(s, v)) for s in clean), len(clean))} | "
+            f"{share(hit, len(buggy))} | "
+            f"{num(mean(len(found(s, v)) for s in buggy), 2)} / "
+            f"{num(mean(len(found(s, v)) for s in clean), 2)} |"
+        )
+    out += [
+        "",
+        "**Güven eşiği** (hafızasız varyant; düşük güvenli bulgular atılır):",
+        "",
+        "| Güven ≥ | Bulgu var (hatalı) | Bulgu var (temiz) | İsabet (hatalı) |",
+        "| --- | --- | --- | --- |",
+    ]
+    for t in (0.5, 0.7, 0.8, 0.9):
+        hit = sum(score_sample(s, found(s, "none", t))["detected"] for s in buggy)
+        out.append(
+            f"| {num(t, 1)} | {share(sum(bool(found(s, 'none', t)) for s in buggy), len(buggy))} | "
+            f"{share(sum(bool(found(s, 'none', t)) for s in clean), len(clean))} | "
+            f"{share(hit, len(buggy))} |"
+        )
+    on_buggy = Counter(str(f["category"]) for s in buggy for f in found(s, "none"))
+    on_clean = Counter(str(f["category"]) for s in clean for f in found(s, "none"))
+    hits = Counter(
+        str(f["category"])
+        for s in buggy
+        for f in found(s, "none")
+        if score_sample(s, [f])["detected"]
+    )
+    out += [
+        "",
+        "**Kategoriye göre** (hafızasız varyant):",
+        "",
+        "| Kategori | Bulgu (hatalı) | Bulgu (temiz) | Hatalı satıra isabet eden |",
+        "| --- | --- | --- | --- |",
+        *(
+            f"| {c} | {on_buggy[c]} | {on_clean[c]} | {share(hits[c], on_buggy[c])} |"
+            for c, _ in (on_buggy + on_clean).most_common()
+        ),
+    ]
+    bins = (("≤ 10", 0, 10), ("11–50", 11, 50), ("> 50", 51, 10**9))
+    out += [
+        "",
+        "**Değişiklik boyutuna göre** (eklenen kaynak satırı; hafızasız varyant):",
+        "",
+        "| Eklenen satır | Bulgu var (hatalı) | Bulgu var (temiz) | İsabet (hatalı) |",
+        "| --- | --- | --- | --- |",
+    ]
+    for title, lo, hi in bins:
+        b = [s for s in buggy if lo <= s.src_added <= hi]
+        c = [s for s in clean if lo <= s.src_added <= hi]
+        hit = sum(score_sample(s, found(s, "none"))["detected"] for s in b)
+        out.append(
+            f"| {title} | {share(sum(bool(found(s, 'none')) for s in b), len(b))} | "
+            f"{share(sum(bool(found(s, 'none')) for s in c), len(c))} | {share(hit, len(b))} |"
+        )
+    return out + [
+        "",
+        "**Sonuç:**",
+        "",
+        "- **Ayırt etme yok:** Model hatalı ve temiz commit'lerde neredeyse aynı oranda bulgu "
+        "veriyor (her varyantta fark 5 puandan az). Aynı boyuttaki küçük değişikliklerde (≤ 10 "
+        "satır) de fark yok. Yani bir bulgunun varlığı, commit'in hatalı olduğuna dair bilgi "
+        "taşımıyor.",
+        "- **İsabet oranı yanıltıcı:** Hatalı örneklerdeki bulguların ~%95'i hatalı satıra ±3 "
+        "satır yakın. Ama bu örneklerin çoğu küçük (≤ 10 satır); değişen satırları gösteren hemen "
+        "her bulgu isabet sayılıyor. §8.1'deki yüksek precision bu yüzden iyimser.",
+        "- **Güven eşiği işe yaramıyor:** Ürünün kodunda bir güven süzgeci yok; yalnızca prompt "
+        "0,5'in altındaki bulguları yazmamasını istiyor. Tablo, olası bir süzgecin etkisini "
+        "sonradan hesaplıyor. Model güveni neredeyse hep 0,6–0,9 veriyor; bu yüzden 0,5 ve 0,7 "
+        "satırları aynı. Eşik 0,8'e ya da 0,9'a çıkınca hatalı ve temiz commit'lerdeki bulgular "
+        "birlikte azalıyor; ayırt etme düzelmiyor. Bu yüzden ürüne güven süzgeci eklenmedi.",
+        "- **Yanlış alarmların türü:** Temiz commit'lerdeki bulguların en büyük kısmı "
+        '`api-misuse`. Örnek başlıklar değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da '
+        'somut bir hata göstermiyor ("Kodun doğru çalışması için bazı düzenlemeler gerekiyor").',
+        "",
+        "**Karar:** Ürün hiçbir PR'ı engellemez; LLM bulguları PR yorumunda yalnızca öneri "
+        "olarak görünür (check sonucu `success` ya da `neutral`). Bu sonuçlar bulguların "
+        "inceleyen için ipucu olduğunu, karar ölçütü olmadığını gösteriyor. Ürünün varsayılanı "
+        "şimdilik prompt v2 kalır. Bu sorunu hedefleyen prompt v3 "
+        "(`src/aegis/agents/prompts/v3/`; bulgudan önce somut hata senaryosu şartı) hazır; "
+        "v2 ile karşılaştırması henüz koşulmadı (`docs/llm-experiments.md`).",
+    ]
 
 
 def section_training_labels() -> list[str]:
@@ -578,7 +704,8 @@ def main() -> None:
         "- Hafızanın vektör kolu nöral değil LSA'dır (yerel LLM kurulmadı).",
         "- Fix sınıflandırıcısı aynı 200 commit üzerinde ayarlandı; precision/recall iyimserdir.",
         "- LLM'li deneyler (bölüm 7–8) tek model ve tek koşudur (sıcaklık 0); başka model ya da "
-        "prompt sonuçları değiştirebilir. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş "
+        "prompt sonuçları değiştirebilir. RQ2'nin ikinci modelle koşusu (#36) henüz yapılmadı; "
+        "yönergesi `docs/llm-experiments.md` içinde hazır. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş "
         "tasarım gereği o örneğin tüm varyantlarıyla birlikte dışarıda kalır.",
         "- RQ2'nin doğrulanmış alt kümesinde (#69) revert setinin hatalı örneği yoktur; alt küme "
         "küçüktür (33–43 örnek) ve yalnızca yön gösterir.",
