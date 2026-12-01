@@ -15,7 +15,7 @@ Ollama başka bir makinedeyse `OLLAMA_HOST=http://<adres>:11434` ortam değişke
 
 ## Prompt v3 denemesi (#111) ve ikinci model (#36) — adım adım
 
-> **Durum:** İsteğe bağlı; koşulmadı. Proje bu iki koşu olmadan tamamlandı. Bulgu doğruluğu analizi mevcut sonuçlarla yapıldı (`docs/results.md` §8.3). Aşağıdaki adımlar, ileride koşmak isteyen için hazır bırakıldı.
+> **Durum:** Henüz koşulmadı; sıradaki LLM koşusu bu. Mevcut sonuçlarla yapılan bulgu doğruluğu analizi `docs/results.md` §8.3'te.
 
 **Neden:** Mevcut 7B sonuçlarında model, hatalı commit'lerin %47'sinde ve temiz commit'lerin %49'unda bulgu veriyor (hafızasız varyant). Yani bulgu vermesi, commit'in hatalı olup olmadığına neredeyse hiç bağlı değil. Güven eşiği bunu düzeltmiyor: eşik 0,8'e ya da 0,9'a çıkınca tespit ve yanlış alarm birlikte düşüyor. Temiz commit'lerdeki bulguların çoğu belirsiz: değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da somut bir hata göstermiyor ("bazı düzenlemeler gerekiyor").
 
@@ -43,7 +43,7 @@ ollama pull llama3.1:8b
 ollama list            # qwen2.5-coder:7b ve llama3.1:8b görünmeli
 ```
 
-**2. Prompt v3 kuru koşusu (~1 saat, 240 çağrı):**
+**2. Prompt v3 kuru koşusu (~1–1,5 saat, 240 çağrı):**
 
 ```bash
 uv run python eval/rq2.py kos --model qwen2.5-coder:7b --prompt v3 --variants none,hybrid --limit 120

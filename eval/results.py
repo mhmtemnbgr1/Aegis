@@ -590,8 +590,11 @@ def _finding_accuracy() -> list[str]:
         "- **İsabet oranı yanıltıcı:** Hatalı örneklerdeki bulguların ~%95'i hatalı satıra ±3 "
         "satır yakın. Ama bu örneklerin çoğu küçük (≤ 10 satır); değişen satırları gösteren hemen "
         "her bulgu isabet sayılıyor. §8.1'deki yüksek precision bu yüzden iyimser.",
-        "- **Güven eşiği işe yaramıyor:** Eşik yükselince hatalı ve temiz commit'lerdeki bulgular "
-        "birlikte azalıyor; ayırt etme düzelmiyor. Model güveni çoğunlukla 0,8–0,9 veriyor.",
+        "- **Güven eşiği işe yaramıyor:** Ürünün kodunda bir güven süzgeci yok; yalnızca prompt "
+        "0,5'in altındaki bulguları yazmamasını istiyor. Tablo, olası bir süzgecin etkisini "
+        "sonradan hesaplıyor. Model güveni neredeyse hep 0,6–0,9 veriyor; bu yüzden 0,5 ve 0,7 "
+        "satırları aynı. Eşik 0,8'e ya da 0,9'a çıkınca hatalı ve temiz commit'lerdeki bulgular "
+        "birlikte azalıyor; ayırt etme düzelmiyor. Bu yüzden ürüne güven süzgeci eklenmedi.",
         "- **Yanlış alarmların türü:** Temiz commit'lerdeki bulguların en büyük kısmı "
         '`api-misuse`. Örnek başlıklar değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da '
         'somut bir hata göstermiyor ("Kodun doğru çalışması için bazı düzenlemeler gerekiyor").',
@@ -599,9 +602,9 @@ def _finding_accuracy() -> list[str]:
         "**Karar:** Ürün hiçbir PR'ı engellemez; LLM bulguları PR yorumunda yalnızca öneri "
         "olarak görünür (check sonucu `success` ya da `neutral`). Bu sonuçlar bulguların "
         "inceleyen için ipucu olduğunu, karar ölçütü olmadığını gösteriyor. Ürünün varsayılanı "
-        "değişmez (prompt v2, güven alt sınırı 0,5). Bu sorunu hedefleyen prompt v3 "
-        "(`src/aegis/agents/prompts/v3/`; bulgudan önce somut hata senaryosu şartı) ve koşu "
-        "yönergesi hazır (`docs/llm-experiments.md`) ama koşulmadı; etkisi ölçülmedi.",
+        "şimdilik prompt v2 kalır. Bu sorunu hedefleyen prompt v3 "
+        "(`src/aegis/agents/prompts/v3/`; bulgudan önce somut hata senaryosu şartı) hazır; "
+        "v2 ile karşılaştırması henüz koşulmadı (`docs/llm-experiments.md`).",
     ]
 
 
@@ -701,7 +704,7 @@ def main() -> None:
         "- Hafızanın vektör kolu nöral değil LSA'dır (yerel LLM kurulmadı).",
         "- Fix sınıflandırıcısı aynı 200 commit üzerinde ayarlandı; precision/recall iyimserdir.",
         "- LLM'li deneyler (bölüm 7–8) tek model ve tek koşudur (sıcaklık 0); başka model ya da "
-        "prompt sonuçları değiştirebilir. RQ2'nin ikinci modelle koşusu (#36) yapılmadı; "
+        "prompt sonuçları değiştirebilir. RQ2'nin ikinci modelle koşusu (#36) henüz yapılmadı; "
         "yönergesi `docs/llm-experiments.md` içinde hazır. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş "
         "tasarım gereği o örneğin tüm varyantlarıyla birlikte dışarıda kalır.",
         "- RQ2'nin doğrulanmış alt kümesinde (#69) revert setinin hatalı örneği yoktur; alt küme "
