@@ -16,7 +16,9 @@ from typing import Any
 import numpy as np
 
 from aegis.experiments.rq1 import TriageSample, key, read_samples, recall_at
+from aegis.experiments.rq2 import VariantScore, load_results, summarize
 from aegis.memory.cards import BugCard, read_cards
+from aegis.mining.d2 import read_d2
 
 DATASETS = Path("eval/datasets")
 RESULTS = Path("eval/results")
@@ -170,12 +172,32 @@ def search_cards(
     return hits if limit is None else hits[:limit]
 
 
+# --- Deneyler: RQ2 skorları ---------------------------------------------------------------------
+def rq2_scores(datasets: Path = DATASETS, results: Path = RESULTS) -> dict[str, list[VariantScore]]:
+    """Model → varyant skorları (revert seti, `eval/rq2.py ozet` ile aynı hesap).
+
+    `<model>__<prompt>` klasörleri örneklerin bir kısmında koşulmuş prompt denemeleridir; aynı
+    ölçekte karşılaştırılamayacağı için burada yoktur.
+    """
+    if not (datasets / "d2.jsonl").is_file():
+        return {}
+    samples = read_d2(datasets / "d2.jsonl")
+    out: dict[str, list[VariantScore]] = {}
+    for path in sorted((results / "rq2").glob("*/results.jsonl")):
+        if "__" in path.parent.name:
+            continue
+        scores, _, _ = summarize(samples, load_results(path))
+        if scores and scores[0].samples:
+            out[path.parent.name.replace("_", ":", 1)] = scores
+    return out
+
+
 # --- Deneyler: üretilmiş özetler -----------------------------------------------------------------
 def result_summaries(results: Path = RESULTS, docs: Path = Path("docs")) -> dict[str, Path]:
     """Başlık → Markdown özeti (`docs/results.md` ve `eval/results/**/summary.md`)."""
     out: dict[str, Path] = {}
     if (docs / "results.md").is_file():
-        out["LLM'siz sonuçlar (docs/results.md)"] = docs / "results.md"
+        out["Tüm sonuçlar (docs/results.md)"] = docs / "results.md"
     for path in sorted(results.glob("*/*/summary.md")):
         out[f"{path.parent.parent.name} / {path.parent.name}"] = path
     return out

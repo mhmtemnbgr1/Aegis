@@ -1,14 +1,17 @@
 """Dashboard veri katmanı: kayıtlar, maliyet-recall eğrisi, kart araması ve özetler.
 
-Streamlit ekranları test edilmez; ekranların okuduğu her şey `aegis.dashboard.data` içindedir.
+Ekranların yalnızca hatasız açıldığı sınanır; okudukları her şey `data` ve `live` içindedir.
 """
 
 import json
 import math
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
-from aegis.dashboard import data
+import pytest
+
+from aegis.dashboard import data, live
 from aegis.experiments.rq1 import TriageSample
 from aegis.memory.cards import BugCard, Issue
 
@@ -141,6 +144,69 @@ def test_result_summaries(tmp_path: Path) -> None:
     summary.parent.mkdir(parents=True)
     summary.write_text("# RQ2\n", "utf-8")
     assert data.result_summaries(tmp_path / "results", docs) == {
-        "LLM'siz sonuçlar (docs/results.md)": docs / "results.md",
+        "Tüm sonuçlar (docs/results.md)": docs / "results.md",
         "rq2 / qwen2.5-coder_7b": summary,
     }
+
+
+def test_rq2_scores_read_full_runs_only(tmp_path: Path) -> None:
+    assert data.rq2_scores(tmp_path, tmp_path) == {}
+    # Depodaki gerçek sonuçlar: docs/results.md §8.1 ile aynı sayılar.
+    root = Path(__file__).parents[1]
+    scores = data.rq2_scores(root / data.DATASETS, root / data.RESULTS)
+    assert all("__" not in model for model in scores)
+    none = scores["qwen2.5-coder:7b"][0]
+    assert (none.variant, none.detected, none.buggy) == ("none", 130, 288)
+    assert (none.false_alarms, none.clean) == (144, 294)
+
+
+def _git(repo: Path, *args: str) -> str:
+    identity = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+    return subprocess.run(
+        ["git", *identity, *args], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def test_live_review_of_a_local_commit_writes_nothing(tmp_path: Path) -> None:
+    repo = tmp_path / ".aegis" / "repos" / "o__r"
+    repo.mkdir(parents=True)
+    _git(repo, "init", "-q")
+    for text in ("x = 1\n", "x = 2\n"):
+        (repo / "app.py").write_text(text, "utf-8")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-q", "-m", f"set {text.strip()}")
+    assert live.list_repos(tmp_path) == []  # madencilik geçmişi yok
+    state = tmp_path / ".aegis" / "data" / "o__r"
+    state.mkdir(parents=True)
+    (state / "commits.parquet").touch()
+    (state / "cards.jsonl").touch()
+    assert live.list_repos(tmp_path) == [repo]
+
+    newest, oldest = live.recent_commits(repo)
+    assert (newest.subject, oldest.subject) == ("set x = 2", "set x = 1")
+    assert live.find_commit(repo, f" {newest.sha[:10]} ") == newest
+    for bad in ("", "--all", "HEAD", "0" * 40):
+        assert live.find_commit(repo, bad) is None
+
+    before = sorted(tmp_path.rglob("*"))
+    result = live.review_commit(tmp_path, repo, newest.sha)  # model yok: sezgisel kural
+    assert result.risk is not None and result.risk.source == "heuristic"
+    assert any("Model bulunamadı" in r for r in result.risk.reasons)
+    assert result.files_reviewed == 1 and result.llm_calls == 0
+    assert sorted(tmp_path.rglob("*")) == before
+
+
+@pytest.mark.parametrize("root", [Path(__file__).parents[1], Path("bos")])
+def test_every_screen_opens(root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ekranlar hem depodaki veriyle hem de boş bir klasörde hatasız açılır."""
+    testing = pytest.importorskip("streamlit.testing.v1")
+    monkeypatch.setenv("AEGIS_ROOT", str(root if root.is_absolute() else tmp_path))
+    app = testing.AppTest.from_file(
+        str(Path(data.__file__).with_name("app.py")), default_timeout=60
+    )
+    app.run()
+    pages = app.sidebar.radio[0].options
+    assert len(pages) == 6
+    for page in pages:
+        app.sidebar.radio[0].set_value(page).run()
+        assert not app.exception, page
