@@ -8,7 +8,7 @@ Aegis bir Pull Request açıldığında üç adımda çalışır:
 2. Riskli PR'ları incelerken LLM'e **reponun kendi geçmiş hatalarını** hatırlatır.
 3. Bulguları diff'e karşı doğrular ve PR'a yorum olarak yazar; PR'ı asla bloklamaz. Tüm modeller **yerelde** (Ollama) çalışır, kod dışarı çıkmaz.
 
-> **Durum:** Faz 0–4 tamam; değerlendirmede LLM'siz sonuçlar hazır, LLM deneyleri koşuluyor · **Dil:** Python · **Kullanım:** GitHub Action + CLI · **Demo:** [httpie fork'u](https://github.com/mhmtemnbgr1/cli/pulls)
+> **Durum:** Faz 0–4 ve değerlendirme (LLM'siz ve LLM'li deneyler) tamam · **Dil:** Python · **Kullanım:** GitHub Action + CLI · **Demo:** [httpie fork'u](https://github.com/mhmtemnbgr1/cli/pulls)
 
 ---
 
@@ -70,6 +70,8 @@ Altı açık kaynak Python projesinin (black, luigi, sanic, scrapy, tornado, tqd
 | Gerçek PR'larda süre (D4) | Medyan 0,02 sn, p95 4,3 sn; hiçbir PR engellenmedi |
 | Ucuz LLM triage (Qwen2.5-Coder 1.5B, %40 LLM payı) | Hatalı PR'ların %53'ü (risk modeli %85, sezgisel %74; ikisi de anlamlı derecede iyi) |
 | Hafızalı LLM incelemesi (Qwen2.5-Coder 7B) | Hafıza tespiti artırmadı: hafızasız %45, hibrit %37, plasebo %41 (revert seti; fark anlamlı değil) |
+| Aynı deney, ikinci model (Llama 3.1 8B) | Hafıza tespiti düşürdü: hafızasız %34, hibrit %20, plasebo %18 (hibrit ile plasebo arasında fark yok) |
+| LLM bulgularının ayırt ediciliği | Zayıf: 7B model hatalı commit'lerin %47'sinde, temiz commit'lerin %49'unda bulgu yazıyor; bulgular öneridir |
 
 Tüm tablolar, güven aralıkları ve testler [docs/results.md](docs/results.md) içinde (`uv run python eval/results.py` ile yeniden üretilir). LLM'li deneyler (RQ1 ucuz LLM triage, RQ2 hafızalı inceleme) [docs/llm-experiments.md](docs/llm-experiments.md) kılavuzuyla yerel Ollama'da koşuldu. Bilinen sınırlama: SZZ etiketlerinin elle kontrolde yalnızca %19–31'i doğru; RQ2 bu yüzden hatalı örnekler için SZZ yerine tersine çevrilmiş gerçek düzeltmeleri kullanır ([eval/README.md](eval/README.md)).
 

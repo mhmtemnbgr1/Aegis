@@ -141,6 +141,8 @@ LLM triage PR başına ortalama 0,8 sn, 1.308 girdi ve 61 çıktı tokenı kulla
 
 McNemar testinde (Holm düzeltmeli) hiçbir varyant farkı anlamlı değil. Revert setinde hafızalı varyantlar hafızasız incelemeden daha az hata yakaladı (vektör − hafızasız p = 0,058; hibrit − hafızasız p = 0,070). Gerçek hafıza ile plasebo arasında ise fark yok (Holm düzeltmeli p ≥ 0,72). Yani bu modelde hafıza tespiti artırmıyor; görülen küçük etki kartların içeriğinden değil, uzayan bağlamdan geliyor. Yanlış alarmlar hafızayla biraz azalıyor ama bu fark da anlamlı değil. [Tüm tablolar](results.md#8-rq2--hafızalı-llm-incelemesi-qwen25-coder7b).
 
+**İkinci model (Llama 3.1 8B, revert seti, 295 hatalı):** hafızasız %33,9, plasebo %18,3, vektör %20,7, hibrit %19,7. Bu modelde hafızalı varyantlar hafızasız incelemeden anlamlı derecede az hata yakaladı (Holm düzeltmeli p ≤ 0,001), ama plasebo da aynı ölçüde düştü. İki modelde de hafıza LLM incelemesinin tespitini artırmıyor.
+
 ### 5.3 Metrikler
 
 | RQ | Metrikler |
@@ -162,7 +164,7 @@ McNemar testinde (Holm düzeltmeli) hiçbir varyant farkı anlamlı değil. Reve
 | Zamansal sızıntı (geleceği görme) | Zaman sıralı bölme, etiket gecikmesi tamponu, hafızada zamansal filtre |
 | LLM eğitim verisi kirliliği (popüler hataların düzeltmeleri ezberlenmiş olabilir) | Model bilgi kesim tarihinden sonraki commit'lerden ayrı alt küme |
 | Az sayıda repo (dış geçerlilik) | Farklı alanlardan 6 repo, leave-one-project-out |
-| Küçük yerel model (7B) zayıf bulgular üretebilir | RQ2 mutlak kaliteyi değil hafızanın getirdiği iyileşmeyi ölçer; ikinci, daha büyük bir yerel modelle tekrarlanır |
+| Küçük yerel model (7B) zayıf bulgular üretebilir | RQ2 mutlak kaliteyi değil hafızanın getirdiği iyileşmeyi ölçer; ikinci bir yerel modelle (Llama 3.1 8B) tekrarlandı, sonuç aynı yönde |
 | Elle etiketlemede öznellik | İki kişi bağımsız etiketler; Cohen's κ raporlanır |
 | PR etiketinin commit etiketinden türetilmesi | Tanım açıkça yazılır (en az bir bug-inducing commit); squash-merge yapan ve yapmayan repolar ayrı raporlanır |
 | Özelliklerde zamansal sızıntı | Zorunlu `as_of` parametresi ve bunu doğrulayan birim testi |
@@ -199,7 +201,7 @@ Demo PR'ları [public HTTPie fork'unda](https://github.com/muratEfeErgin/cli) a�
 Bunu ölçtük (RQ1, #67): RQ1 eğrisinin 25 zaman penceresinden alınan 1.250 PR'a yerel Qwen2.5-Coder 1.5B ile risk puanı verildi ve aynı PR'lardaki LR ve sezgisel taban çizgileriyle karşılaştırıldı. PR'ların %40'ı incelemeye ayrıldığında LLM triage hatalı PR'ların %53,3'ünü; LR %84,9'unu, sezgisel kural %74,1'ini yakaladı. LLM triage PR başına ortalama 0,8 sn ve 1.369 toplam token kullandı; LR puanlaması CPU'da milisaniyeler sürer. Ayrıntılar ve diğer efor payları §5.2'deki tabloda.
 
 ### "Hafızalı versiyonun iyi çıkması sadece prompt uzadığı için olamaz mı?"
-Bunu iki yerde plaseboyla sınıyoruz. LLM'siz ölçümde hafıza sinyali risk modeline eklenince dar bütçede (%10 LLM payı) yakalanan hatalı PR oranı 4 puan artıyor (p = 0,012); aynı dağılımda ama bilgisiz plasebo hiçbir kazanç getirmiyor. LLM'li RQ2'de (#36) hafızalı inceleme, aynı sayıda ilgisiz kart (aynı repodan, commit'in dosyalarına dokunmayan) verilen plasebo varyantıyla karşılaştırıldı. Qwen2.5-Coder 7B ile hafıza ne tespiti ne de yanlış alarmı anlamlı biçimde değiştirdi. Revert setinde hafızalı ve plasebolu varyantlar hafızasız incelemeden biraz daha az hata yakaladı (hafızasız %45,1, hibrit %37,2, plasebo %40,6; Holm düzeltmesiyle anlamlı değil). Hafıza ile plasebo arasında fark yok. Yani hafızanın değeri LLM'li incelemede bu modelle gösterilemedi; LLM'siz risk modelinde ise gösterildi. Ayrıntılar §5.2'deki tabloda.
+Bunu iki yerde plaseboyla sınıyoruz. LLM'siz ölçümde hafıza sinyali risk modeline eklenince dar bütçede (%10 LLM payı) yakalanan hatalı PR oranı 4 puan artıyor (p = 0,012); aynı dağılımda ama bilgisiz plasebo hiçbir kazanç getirmiyor. LLM'li RQ2'de (#36) hafızalı inceleme, aynı sayıda ilgisiz kart (aynı repodan, commit'in dosyalarına dokunmayan) verilen plasebo varyantıyla karşılaştırıldı. Qwen2.5-Coder 7B ile hafıza ne tespiti ne de yanlış alarmı anlamlı biçimde değiştirdi. Revert setinde hafızalı ve plasebolu varyantlar hafızasız incelemeden biraz daha az hata yakaladı (hafızasız %45,1, hibrit %37,2, plasebo %40,6; Holm düzeltmesiyle anlamlı değil). Hafıza ile plasebo arasında fark yok. İkinci modelde (Llama 3.1 8B) hafıza tespiti düşürdü, plasebo da aynı ölçüde düşürdü. Yani hafızanın değeri LLM'li incelemede iki modelle de gösterilemedi; LLM'siz risk modelinde ise gösterildi. Ayrıntılar §5.2'deki tabloda.
 
 ### "JIT defect prediction zaten var. Yeni olan ne?"
 Bu modeller tek başına bir olasılık üretip bırakıyor. Biz bu olasılığı LLM için bir maliyet kapısı olarak, SZZ eşlemelerini de LLM'e bağlam olarak kullanıyoruz. Tahmin, açıklamalı ve somut bir inceleme yorumuna dönüşüyor.

@@ -37,6 +37,7 @@ DATA, REPORTS, LABELS = Path(".aegis/data"), Path("eval/reports"), Path("eval/la
 OUT = Path("docs/results.md")
 RESULTS = Path("eval/results")
 TRIAGE_MODEL, REVIEW_MODEL = "qwen2.5-coder:1.5b", "qwen2.5-coder:7b"
+SECOND_MODEL = "llama3.1:8b"
 RNG = np.random.default_rng(2026)
 BOOT = 10_000
 
@@ -479,7 +480,54 @@ def section_rq2_llm() -> list[str]:
     for title, path in paths:
         if path.is_file():
             out += ["", f"### {title}", *_summary_body(path, 2)]
-    return out + _finding_accuracy()
+    return out + _finding_accuracy() + _second_model() + _prompt_v3()
+
+
+def _second_model() -> list[str]:
+    """RQ2'nin ikinci modelle koşusu (#36), `eval/rq2.py` çıktılarından."""
+    folder = RESULTS / "rq2" / SECOND_MODEL.replace(":", "_")
+    compare = folder / f"compare-{REVIEW_MODEL.replace(':', '_')}-v2.md"
+    if not (folder / "summary.md").is_file() or not compare.is_file():
+        return []
+    return [
+        "",
+        f"### 8.4. İkinci model ({SECOND_MODEL}, #36)",
+        "",
+        "Revert seti, aynı örnekler, aynı prompt (v2) ve aynı ayarlar; SZZ seti bu "
+        "modelle koşulmadı.",
+        *_summary_body(folder / "summary.md", 2),
+        f"#### {REVIEW_MODEL} (a) ile karşılaştırma",
+        *_summary_body(compare, 2),
+        "",
+        "**Sonuç:** Hafıza ikinci modelde de tespiti artırmadı; hibrit ve vektör "
+        "varyantları hafızasız incelemeden anlamlı derecede az hata yakaladı. Plasebo da "
+        "aynı düşüşü gösteriyor ve gerçek kartlarla arasında anlamlı fark yok: etki "
+        "kartların içeriğinden değil, uzayan bağlamdan geliyor. Yanlış alarm da birlikte "
+        "düşüyor, yani model uzun bağlamda genel olarak daha az bulgu yazıyor. Bu model "
+        "da hatalı commit'leri temizlerden ayırt etmiyor: hafızasız varyantta yanlış "
+        "alarm oranı tespit oranından yüksek.",
+    ]
+
+
+def _prompt_v3() -> list[str]:
+    """Prompt v2 ve v3 karşılaştırması (#111), `eval/rq2.py karsilastir` çıktısından."""
+    model = REVIEW_MODEL.replace(":", "_")
+    path = RESULTS / "rq2" / f"{model}__v3" / f"compare-{model}-v2-limit120.md"
+    if not path.is_file():
+        return []
+    return [
+        "",
+        "### 8.5. Prompt v3 denemesi (#111)",
+        "",
+        "v3, her bulgudan önce somut bir hata senaryosu ister. a = v2, b = v3.",
+        *_summary_body(path, 2),
+        "",
+        "**Karar:** v3 yanlış alarmı azalttı, ama hafızasız varyantta tespiti de aynı "
+        "ölçüde düşürdü. v3 ile de hatalı ve temiz commit'lerde benzer oranda sonuç "
+        "çıkıyor; model daha iyi ayırt etmiyor, yalnızca daha az bulgu yazıyor. Bu yüzden "
+        'varsayılan v2 kalır, v3 "denendi" olarak durur ve tam koşusu yapılmadı. 120 '
+        "örnek küçük farkları göstermeye yetmez.",
+    ]
 
 
 def _finding_accuracy() -> list[str]:
@@ -602,9 +650,7 @@ def _finding_accuracy() -> list[str]:
         "**Karar:** Ürün hiçbir PR'ı engellemez; LLM bulguları PR yorumunda yalnızca öneri "
         "olarak görünür (check sonucu `success` ya da `neutral`). Bu sonuçlar bulguların "
         "inceleyen için ipucu olduğunu, karar ölçütü olmadığını gösteriyor. Ürünün varsayılanı "
-        "şimdilik prompt v2 kalır. Bu sorunu hedefleyen prompt v3 "
-        "(`src/aegis/agents/prompts/v3/`; bulgudan önce somut hata senaryosu şartı) hazır; "
-        "v2 ile karşılaştırması henüz koşulmadı (`docs/llm-experiments.md`).",
+        "prompt v2'dir; bu sorunu hedefleyen prompt v3 denemesi §8.5'te.",
     ]
 
 
@@ -703,9 +749,9 @@ def main() -> None:
         "kararların büyük çoğunluğu önerilerle aynı (`docs/mining-schema.md`).",
         "- Hafızanın vektör kolu nöral değil LSA'dır (yerel LLM kurulmadı).",
         "- Fix sınıflandırıcısı aynı 200 commit üzerinde ayarlandı; precision/recall iyimserdir.",
-        "- LLM'li deneyler (bölüm 7–8) tek model ve tek koşudur (sıcaklık 0); başka model ya da "
-        "prompt sonuçları değiştirebilir. RQ2'nin ikinci modelle koşusu (#36) henüz yapılmadı; "
-        "yönergesi `docs/llm-experiments.md` içinde hazır. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş "
+        "- LLM'li deneyler tek koşudur (sıcaklık 0). RQ1 triage tek modelle, RQ2 revert seti iki "
+        "küçük yerel modelle (7–8 milyar parametre), SZZ seti tek modelle ölçüldü; daha büyük bir "
+        "model sonuçları değiştirebilir. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş "
         "tasarım gereği o örneğin tüm varyantlarıyla birlikte dışarıda kalır.",
         "- RQ2'nin doğrulanmış alt kümesinde (#69) revert setinin hatalı örneği yoktur; alt küme "
         "küçüktür (33–43 örnek) ve yalnızca yön gösterir.",
