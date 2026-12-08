@@ -964,6 +964,7 @@ def dashboard(
         "--server.port", str(port),
         "--browser.gatherUsageStats", "false",
         "--client.toolbarMode", "minimal",
+        "--theme.primaryColor", "#338ced",
     ]  # fmt: skip
     env = {**os.environ, "AEGIS_ROOT": str(root.resolve())}
     console.print(f"Aegis Dashboard: {url} (kapatmak için Ctrl+C)")
