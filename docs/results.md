@@ -441,7 +441,132 @@ Revert setinin 582 örneği (288 hatalı, 294 temiz; tüm varyantlarda başarıl
 - **Güven eşiği işe yaramıyor:** Ürünün kodunda bir güven süzgeci yok; yalnızca prompt 0,5'in altındaki bulguları yazmamasını istiyor. Tablo, olası bir süzgecin etkisini sonradan hesaplıyor. Model güveni neredeyse hep 0,6–0,9 veriyor; bu yüzden 0,5 ve 0,7 satırları aynı. Eşik 0,8'e ya da 0,9'a çıkınca hatalı ve temiz commit'lerdeki bulgular birlikte azalıyor; ayırt etme düzelmiyor. Bu yüzden ürüne güven süzgeci eklenmedi.
 - **Yanlış alarmların türü:** Temiz commit'lerdeki bulguların en büyük kısmı `api-misuse`. Örnek başlıklar değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da somut bir hata göstermiyor ("Kodun doğru çalışması için bazı düzenlemeler gerekiyor").
 
-**Karar:** Ürün hiçbir PR'ı engellemez; LLM bulguları PR yorumunda yalnızca öneri olarak görünür (check sonucu `success` ya da `neutral`). Bu sonuçlar bulguların inceleyen için ipucu olduğunu, karar ölçütü olmadığını gösteriyor. Ürünün varsayılanı şimdilik prompt v2 kalır. Bu sorunu hedefleyen prompt v3 (`src/aegis/agents/prompts/v3/`; bulgudan önce somut hata senaryosu şartı) hazır; v2 ile karşılaştırması henüz koşulmadı (`docs/llm-experiments.md`).
+**Karar:** Ürün hiçbir PR'ı engellemez; LLM bulguları PR yorumunda yalnızca öneri olarak görünür (check sonucu `success` ya da `neutral`). Bu sonuçlar bulguların inceleyen için ipucu olduğunu, karar ölçütü olmadığını gösteriyor. Ürünün varsayılanı prompt v2'dir; bu sorunu hedefleyen prompt v3 denemesi §8.5'te.
+
+### 8.4. İkinci model (llama3.1:8b, #36)
+
+Revert seti, aynı örnekler, aynı prompt (v2) ve aynı ayarlar; SZZ seti bu modelle koşulmadı.
+
+`eval/rq2.py ozet` ile üretilir. Satır eşleşme toleransı ±3. Yalnız tüm varyantlarda başarılı sonucu olan örnekler sayılır (eşleştirilmiş tasarım).
+
+#### Tüm örnekler
+
+| Varyant | Örnek | Precision | Recall (satır) | F1 | Tespit (hatalı) | Yanlış alarm (temiz) | Hata | Ort. süre | Ort. girdi token |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| none | 589 | %96,2 | %16,1 | %27,6 | 100/295 | 121/294 | 2 | 3.6 sn | 2200 |
+| placebo | 589 | %93,0 | %7,8 | %14,5 | 54/295 | 72/294 | 3 | 3.8 sn | 3745 |
+| vector | 589 | %95,5 | %10,7 | %19,3 | 61/295 | 87/294 | 5 | 4.3 sn | 4114 |
+| hybrid | 589 | %96,4 | %9,6 | %17,5 | 58/295 | 71/294 | 2 | 3.5 sn | 4231 |
+
+**McNemar — Tespit (hatalı commit):**
+
+| Karşılaştırma | Yalnız ilki | Yalnız ikincisi | p | p (Holm) |
+| --- | --- | --- | --- | --- |
+| hybrid − none | 33 | 75 | 0.000 | 0.000 |
+| hybrid − placebo | 41 | 37 | 0.734 | 1.000 |
+| vector − none | 33 | 72 | 0.000 | 0.001 |
+| vector − placebo | 42 | 35 | 0.494 | 1.000 |
+| placebo − none | 26 | 72 | 0.000 | 0.000 |
+| hybrid − vector | 23 | 26 | 0.775 | 1.000 |
+
+**McNemar — Yanlış alarm (temiz):**
+
+| Karşılaştırma | Yalnız ilki | Yalnız ikincisi | p | p (Holm) |
+| --- | --- | --- | --- | --- |
+| hybrid − none | 36 | 86 | 0.000 | 0.000 |
+| hybrid − placebo | 41 | 42 | 1.000 | 1.000 |
+| vector − none | 40 | 74 | 0.002 | 0.007 |
+| vector − placebo | 49 | 34 | 0.124 | 0.248 |
+| placebo − none | 30 | 79 | 0.000 | 0.000 |
+| hybrid − vector | 22 | 38 | 0.052 | 0.156 |
+
+#### Bilgi kesiminden sonraki commit'ler (#55)
+
+| Varyant | Örnek | Precision | Recall (satır) | F1 | Tespit (hatalı) | Yanlış alarm (temiz) | Hata | Ort. süre | Ort. girdi token |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| none | 37 | %93,8 | %10,5 | %18,9 | 15/33 | 1/4 | 1 | 3.1 sn | 2155 |
+| placebo | 37 | %88,9 | %3,9 | %7,5 | 7/33 | 0/4 | 1 | 2.6 sn | 3964 |
+| vector | 37 | %93,3 | %10,5 | %18,8 | 14/33 | 1/4 | 1 | 4.5 sn | 4379 |
+| hybrid | 37 | %93,3 | %10,5 | %18,8 | 13/33 | 0/4 | 1 | 3.3 sn | 4515 |
+
+**McNemar — Tespit (hatalı commit):**
+
+| Karşılaştırma | Yalnız ilki | Yalnız ikincisi | p | p (Holm) |
+| --- | --- | --- | --- | --- |
+| hybrid − none | 6 | 8 | 0.791 | 1.000 |
+| hybrid − placebo | 8 | 2 | 0.109 | 0.438 |
+| vector − none | 6 | 7 | 1.000 | 1.000 |
+| vector − placebo | 9 | 2 | 0.065 | 0.344 |
+| placebo − none | 3 | 11 | 0.057 | 0.344 |
+| hybrid − vector | 5 | 6 | 1.000 | 1.000 |
+
+**McNemar — Yanlış alarm (temiz):**
+
+| Karşılaştırma | Yalnız ilki | Yalnız ikincisi | p | p (Holm) |
+| --- | --- | --- | --- | --- |
+| hybrid − none | 0 | 1 | 1.000 | 1.000 |
+| hybrid − placebo | 0 | 0 | 1.000 | 1.000 |
+| vector − none | 0 | 0 | 1.000 | 1.000 |
+| vector − placebo | 1 | 0 | 1.000 | 1.000 |
+| placebo − none | 0 | 1 | 1.000 | 1.000 |
+| hybrid − vector | 0 | 1 | 1.000 | 1.000 |
+
+#### Elle doğrulanmış alt küme (#69)
+
+| Varyant | Örnek | Precision | Recall (satır) | F1 | Tespit (hatalı) | Yanlış alarm (temiz) | Hata | Ort. süre | Ort. girdi token |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| none | 33 | %0,0 | %0,0 | %0,0 | 0/0 | 11/33 | 0 | 2.6 sn | 2354 |
+| placebo | 33 | %0,0 | %0,0 | %0,0 | 0/0 | 7/33 | 0 | 6.1 sn | 4120 |
+| vector | 33 | %0,0 | %0,0 | %0,0 | 0/0 | 12/33 | 0 | 6.9 sn | 4692 |
+| hybrid | 33 | %0,0 | %0,0 | %0,0 | 0/0 | 9/33 | 0 | 3.3 sn | 4526 |
+
+**McNemar — Tespit (hatalı commit):**
+
+| Karşılaştırma | Yalnız ilki | Yalnız ikincisi | p | p (Holm) |
+| --- | --- | --- | --- | --- |
+| hybrid − none | 0 | 0 | 1.000 | 1.000 |
+| hybrid − placebo | 0 | 0 | 1.000 | 1.000 |
+| vector − none | 0 | 0 | 1.000 | 1.000 |
+| vector − placebo | 0 | 0 | 1.000 | 1.000 |
+| placebo − none | 0 | 0 | 1.000 | 1.000 |
+| hybrid − vector | 0 | 0 | 1.000 | 1.000 |
+
+**McNemar — Yanlış alarm (temiz):**
+
+| Karşılaştırma | Yalnız ilki | Yalnız ikincisi | p | p (Holm) |
+| --- | --- | --- | --- | --- |
+| hybrid − none | 6 | 8 | 0.791 | 1.000 |
+| hybrid − placebo | 5 | 3 | 0.727 | 1.000 |
+| vector − none | 7 | 6 | 1.000 | 1.000 |
+| vector − placebo | 6 | 1 | 0.125 | 0.750 |
+| placebo − none | 5 | 9 | 0.424 | 1.000 |
+| hybrid − vector | 3 | 6 | 0.508 | 1.000 |
+
+#### qwen2.5-coder:7b (a) ile karşılaştırma
+
+`eval/rq2.py karsilastir` ile üretilir. Örnekler: tümü; yalnız iki koşuda da başarılı olanlar sayılır. Satır toleransı ±3. Tespit: hatalı satırı gösteren bulgu; yanlış alarm: temiz commit'te en az bir bulgu.
+
+| Varyant | Hatalı | Temiz | Tespit a | Tespit b | McNemar p | Yanlış alarm a | Yanlış alarm b | McNemar p | Bulgu a | Bulgu b |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| none | 297 | 297 | 134 | 101 | 0.007 | 144 | 121 | 0.050 | 356 | 307 |
+| placebo | 293 | 297 | 121 | 55 | 0.000 | 129 | 74 | 0.000 | 328 | 176 |
+| vector | 294 | 296 | 108 | 62 | 0.000 | 130 | 86 | 0.000 | 286 | 201 |
+| hybrid | 294 | 297 | 111 | 59 | 0.000 | 123 | 72 | 0.000 | 282 | 177 |
+
+**Sonuç:** Hafıza ikinci modelde de tespiti artırmadı; hibrit ve vektör varyantları hafızasız incelemeden anlamlı derecede az hata yakaladı. Plasebo da aynı düşüşü gösteriyor ve gerçek kartlarla arasında anlamlı fark yok: etki kartların içeriğinden değil, uzayan bağlamdan geliyor. Yanlış alarm da birlikte düşüyor, yani model uzun bağlamda genel olarak daha az bulgu yazıyor. Bu model da hatalı commit'leri temizlerden ayırt etmiyor: hafızasız varyantta yanlış alarm oranı tespit oranından yüksek.
+
+### 8.5. Prompt v3 denemesi (#111)
+
+v3, her bulgudan önce somut bir hata senaryosu ister. a = v2, b = v3.
+
+`eval/rq2.py karsilastir` ile üretilir. Örnekler: ilk 120; yalnız iki koşuda da başarılı olanlar sayılır. Satır toleransı ±3. Tespit: hatalı satırı gösteren bulgu; yanlış alarm: temiz commit'te en az bir bulgu.
+
+| Varyant | Hatalı | Temiz | Tespit a | Tespit b | McNemar p | Yanlış alarm a | Yanlış alarm b | McNemar p | Bulgu a | Bulgu b |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| none | 59 | 60 | 28 | 17 | 0.007 | 29 | 18 | 0.013 | 66 | 40 |
+| hybrid | 57 | 59 | 24 | 21 | 0.508 | 34 | 21 | 0.004 | 66 | 43 |
+
+**Karar:** v3 yanlış alarmı azalttı, ama hafızasız varyantta tespiti de aynı ölçüde düşürdü. v3 ile de hatalı ve temiz commit'lerde benzer oranda sonuç çıkıyor; model daha iyi ayırt etmiyor, yalnızca daha az bulgu yazıyor. Bu yüzden varsayılan v2 kalır, v3 "denendi" olarak durur ve tam koşusu yapılmadı. 120 örnek küçük farkları göstermeye yetmez.
 
 ## 9. Eğitim etiketleri (#109)
 
@@ -499,5 +624,5 @@ Yeni bir repoda yeterli geçmiş yoksa genel model (repolar arası, hedef repoyu
 - Etiket kalitesi setlerini (#8, #9) tek kişi, iki öneri setini görerek etiketledi; kararların büyük çoğunluğu önerilerle aynı (`docs/mining-schema.md`).
 - Hafızanın vektör kolu nöral değil LSA'dır (yerel LLM kurulmadı).
 - Fix sınıflandırıcısı aynı 200 commit üzerinde ayarlandı; precision/recall iyimserdir.
-- LLM'li deneyler (bölüm 7–8) tek model ve tek koşudur (sıcaklık 0); başka model ya da prompt sonuçları değiştirebilir. RQ2'nin ikinci modelle koşusu (#36) henüz yapılmadı; yönergesi `docs/llm-experiments.md` içinde hazır. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş tasarım gereği o örneğin tüm varyantlarıyla birlikte dışarıda kalır.
+- LLM'li deneyler tek koşudur (sıcaklık 0). RQ1 triage tek modelle, RQ2 revert seti iki küçük yerel modelle (7–8 milyar parametre), SZZ seti tek modelle ölçüldü; daha büyük bir model sonuçları değiştirebilir. Hata veren koşular (RQ2'de %1'in altında) eşleştirilmiş tasarım gereği o örneğin tüm varyantlarıyla birlikte dışarıda kalır.
 - RQ2'nin doğrulanmış alt kümesinde (#69) revert setinin hatalı örneği yoktur; alt küme küçüktür (33–43 örnek) ve yalnızca yön gösterir.

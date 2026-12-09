@@ -15,7 +15,7 @@ Ollama başka bir makinedeyse `OLLAMA_HOST=http://<adres>:11434` ortam değişke
 
 ## Prompt v3 denemesi (#111) ve ikinci model (#36) — adım adım
 
-> **Durum:** Henüz koşulmadı; sıradaki LLM koşusu bu. Mevcut sonuçlarla yapılan bulgu doğruluğu analizi `docs/results.md` §8.3'te.
+> **Durum:** Tamamlandı (#132; RTX 4060 Laptop 8 GB, v3 ~22 dakika, `llama3.1:8b` ~3,3 saat). Sonuçlar `docs/results.md` §8.4 ve §8.5'te. v3 varsayılan yapılmadı, tam koşusu gerekmiyor.
 
 **Neden:** Mevcut 7B sonuçlarında model, hatalı commit'lerin %47'sinde ve temiz commit'lerin %49'unda bulgu veriyor (hafızasız varyant). Yani bulgu vermesi, commit'in hatalı olup olmadığına neredeyse hiç bağlı değil. Güven eşiği bunu düzeltmiyor: eşik 0,8'e ya da 0,9'a çıkınca tespit ve yanlış alarm birlikte düşüyor. Temiz commit'lerdeki bulguların çoğu belirsiz: değişikliği anlatıyor ("Hata mesajı geliştirildi") ya da somut bir hata göstermiyor ("bazı düzenlemeler gerekiyor").
 

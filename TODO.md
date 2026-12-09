@@ -116,8 +116,8 @@ Düzeltme ve test ajanları, Docker sandbox, doğrulayıcı, BugsInPy ve suggest
 
 - [x] D1, D2 ve D4 veri setlerinin tamamlanması — D1 ve D2 (300 + 300) hazır; 102 örneklik elle kontrol iki etiket setiyle yapıldı ([yönerge](eval/d2-etiketleme.md)); D4: 54 Action çalıştırması, 28 PR (`docs/results.md` §6)
 - [x] RQ1: ucuz LLM triage taban çizgisi — 1.250 PR, Qwen2.5-Coder 1.5B; risk modeli ve sezgisel kural her payda anlamlı derecede iyi (`docs/results.md` §7)
-- [ ] RQ2: hafızasız / plasebo / vektör / hibrit karşılaştırması — Qwen2.5-Coder 7B ile iki set koşuldu, hafıza anlamlı fark yaratmadı (`docs/results.md` §8); ikinci model (llama3.1:8b) koşusu bekliyor, yönergesi hazır (`docs/llm-experiments.md`)
-- [ ] LLM bulgu doğruluğu (#111) — model hatalı ve temiz commit'lerde aynı oranda bulgu veriyor; güven eşiği ayırt etmeyi düzeltmiyor (`docs/results.md` §8.3); prompt v3 denemesi bekliyor
+- [x] RQ2: hafızasız / plasebo / vektör / hibrit karşılaştırması — iki modelde de (Qwen2.5-Coder 7B, Llama 3.1 8B) hafıza tespiti artırmadı (`docs/results.md` §8)
+- [x] LLM bulgu doğruluğu (#111) — model hatalı ve temiz commit'lerde aynı oranda bulgu veriyor; güven eşiği ayırt etmeyi düzeltmiyor (`docs/results.md` §8.3); prompt v3 yanlış alarmla birlikte tespiti de düşürdü, varsayılan v2 kaldı (§8.5)
 - [x] Deneylerin tek komutla koşturulması — `eval/rq2.py` ve `eval/rq1_triage.py` (kuru koşu, kaldığı yerden devam)
 - [x] İstatistiksel testler, tablolar, grafikler — RQ1 ve RQ2 tabloları ve testleri `docs/results.md` içinde; RQ4 yapılmadı (isteğe bağlı)
 - [ ] Dogfooding verileri
