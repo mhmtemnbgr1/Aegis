@@ -108,9 +108,10 @@ class AgentConfig(_Section):
     model: str = "qwen2.5-coder:7b"
     temperature: float | None = Field(default=0.0, ge=0, le=2)
     timeout_seconds: float = Field(default=60, gt=0)
-    num_ctx: int | None = Field(default=None, ge=2048)
-    """Ollama bağlam penceresi (token). Boşsa Ollama'nın varsayılanı; varsayılanı aşan istemler
-    Ollama tarafından sessizce kesilir. Verilirse istem sığmadığında pencere büyütülür."""
+    num_ctx: int | None = Field(default=16_384, ge=2048)
+    """Ollama bağlam penceresi (token); istem sığmazsa pencere büyütülür. Varsayılan RQ2
+    deneyleriyle aynıdır. `None` Ollama'nın kendi varsayılanını kullanır; o pencereyi aşan
+    istemler Ollama tarafından sessizce kesilir."""
 
 
 class StateConfig(_Section):

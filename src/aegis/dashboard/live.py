@@ -69,8 +69,8 @@ def review_commit(root: Path, repo: Path, sha: str, *, llm: bool = False) -> Rev
     """Commit'i ebeveynine göre inceler. Hafıza yalnızca commit tarihinden önceki fix'leri görür."""
     config = AegisConfig(
         gatekeeper=GatekeeperConfig(mode="model", max_llm_pr_ratio=LLM_BUDGET),
-        # RQ2 ile aynı bağlam penceresi; varsayılanda Ollama uzun istemleri sessizce keser.
-        agents={ANALYST: AgentConfig(num_ctx=16_384, timeout_seconds=300)},
+        # Arayüzde tek inceleme beklenir; uzun commit'lerde 60 sn'lik varsayılan yetmeyebilir.
+        agents={ANALYST: AgentConfig(timeout_seconds=300)},
     )
     base, data = f"{sha}~1", root / config.mining.data_dir
     gatekeeper, warning = make_gatekeeper(

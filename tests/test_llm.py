@@ -107,9 +107,11 @@ def test_create_provider() -> None:
     created = create_provider(config)
     assert isinstance(created, OllamaProvider)
     assert (created.model, created.temperature) == ("qwen2.5-coder:7b", 0.2)
-    assert created.num_ctx is None
-    sized = create_provider(AgentConfig(num_ctx=16384))
-    assert isinstance(sized, OllamaProvider) and sized.num_ctx == 16384
+    assert created.num_ctx == 16384  # uzun istemler sessizce kesilmesin
+    small = create_provider(AgentConfig(num_ctx=4096))
+    assert isinstance(small, OllamaProvider) and small.num_ctx == 4096
+    unset = create_provider(AgentConfig(num_ctx=None))
+    assert isinstance(unset, OllamaProvider) and unset.num_ctx is None
 
 
 def test_cloud_providers_rejected() -> None:
