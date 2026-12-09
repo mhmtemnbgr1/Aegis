@@ -164,7 +164,8 @@ Tüm seçenekler: [`action.yml`](action.yml) · [`.aegis.toml.example`](.aegis.t
 | [docs/setup.md](docs/setup.md) | Geliştirme ortamı: uv, Ollama |
 | [docs/architecture.md](docs/architecture.md) | Gereksinimler, katman ayrıntıları, şemalar, modüller, teknoloji yığını, güvenlik |
 | [docs/presentation.md](docs/presentation.md) | Proje özeti: katkılar, araştırma soruları, değerlendirme planı, demo, sık sorulan sorular, kaynakça |
-| [docs/results.md](docs/results.md) | LLM'siz sonuçlar: veri, etiket kalitesi, risk modeli, maliyet–recall eğrisi, hafıza, gerçek PR'lar |
+| [docs/demo.md](docs/demo.md) | 5 dakikalık demo: akış, kurulum komutları, hazırlık listesi, yedekler |
+| [docs/results.md](docs/results.md) | Sonuçlar: veri, etiket kalitesi, risk modeli, maliyet–recall eğrisi, hafıza, gerçek PR'lar, LLM deneyleri |
 | [docs/llm-experiments.md](docs/llm-experiments.md) | LLM deneylerini koşturma kılavuzu |
 | [docs/mining-schema.md](docs/mining-schema.md) | Madencilik çıktılarının şeması, SZZ ve etiket kalitesi |
 | [eval/README.md](eval/README.md) | Veri setleri (D1, D2, D4) ve değerlendirme betikleri |

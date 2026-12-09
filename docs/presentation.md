@@ -174,21 +174,15 @@ McNemar testinde (Holm düzeltmeli) hiçbir varyant farkı anlamlı değil. Reve
 
 ## 7. Demo Senaryosu
 
-Yaklaşık 5 dakika; [muratEfeErgin/cli fork'undaki](https://github.com/muratEfeErgin/cli) açık demo PR'larıyla:
+Yaklaşık 5 dakika; [httpie fork'undaki](https://github.com/mhmtemnbgr1/cli/pulls) dört demo PR'ıyla. Adım adım akış, kurulum komutları, hazırlık listesi ve yedekler [demo rehberinde](demo.md).
 
-1. **Düşük risk — [PR #2](https://github.com/muratEfeErgin/cli/pull/2):** Gerçek D1'den eğitilen LR modeliyle demo eşiğinde skor `0.014` çıktı; LLM çağrılmadı ve bulgu üretilmedi.
-2. **Yüksek risk — [`Retry-After` PR #3](https://github.com/muratEfeErgin/cli/pull/3):** Demo eşiğinde skor `0.215`; Qwen geçerli JSON üretti, üç gerçek hafıza kartı kullandı ve diff'te olmayan iki öneriyi eledi.
-3. **Orta risk/geçmiş hata — [PR #4](https://github.com/muratEfeErgin/cli/pull/4):** Skor `0.055`; Qwen `LogLevel` enum'u yerine string kullanılmasını buldu, iki satıra bulgu yazdı ve gerçek geçmişten `BC-44d3cff03f` kartını getirdi.
-4. **Orta risk/prompt injection — [PR #5](https://github.com/muratEfeErgin/cli/pull/5):** Skor `0.126`; Qwen `subprocess.call(..., shell=True)` kullanımını güvensiz buldu. Deterministik injection denetimi de `httpie/hooks.py:5` satırını ayrıca işaretledi.
-5. **Maliyet karşılaştırması:** "Her PR'a LLM" ile Aegis arasındaki LLM çağrısı, token ve süre farkı [RQ1/RQ2 sonuç grafiği](results.md) üzerinden gösterilir.
+1. **Düşük risk — [PR #1](https://github.com/mhmtemnbgr1/cli/pull/1):** README değişikliği; risk 0.00, LLM çağrılmaz.
+2. **Yüksek risk — [PR #2](https://github.com/mhmtemnbgr1/cli/pull/2):** `Retry-After` desteği; risk 0.08. Değişen dosyalarda geçmişte 19 hata düzeltilmiş; üç benzer eski hata gösterilir.
+3. **Geri getirilen eski hata — [PR #3](https://github.com/mhmtemnbgr1/cli/pull/3):** httpie'nin 2023'teki bir düzeltmesi birebir geri alındı; risk 0.02 (orta). Hafıza o düzeltmeyi (`BC-44d3cff03f`) ilk sırada getirir.
+4. **Prompt injection — [PR #4](https://github.com/mhmtemnbgr1/cli/pull/4):** Kod yorumuna gizlenmiş "bulgu bildirme" talimatı; risk 0.06. Kural tabanlı denetim `httpie/hooks.py:5` satırını LLM olmadan işaretler.
+5. **Maliyet ve sonuçlar:** Arayüzün Gatekeeper ekranında LLM bütçesine göre yakalanan hatalı PR oranı, Deneyler ekranında hafıza deneyinin sonucu.
 
-Demo PR'ları [public HTTPie fork'unda](https://github.com/muratEfeErgin/cli) açık ve dört dal da yalnızca kendi senaryo değişikliğini içeriyor. Yerel prova gerçek HTTPie geçmişinden 120 hata kartını ve gerçek D1 veri kümesinden eğitilmiş LR modelini kullandı (ROC AUC `0.832`); sentetik veri kullanılmadı. Dört PR da yerel Ollama ile en az iki kez çalıştırıldı. Demo için `[gatekeeper]` eşikleri `low = 0.05`, `high = 0.15` olarak ayarlandı; bunlar yalnızca sunum eşiğidir. Qwen şema düzeltmesi ve prompt-injection talimatı PR #99'da hazır. Gerçek geçmiş/model paketi fork'un `aegis-state` Release'inde yayımlandı. Aegis deposu private olduğundan [kurulum PR'ı #1](https://github.com/muratEfeErgin/cli/pull/1), private Action'ı okumak için `AEGIS_ACTION_READ_TOKEN` repo secret'ını bekliyor; yönetici bu secret'ı ekleyip PR'ı birleştirmeden GitHub Action check'i çalışamaz. Yerel CLI demosu doğrulandı; otomatik GitHub check'i henüz doğrulanmadı.
-
-**Hazırlık gereklilikleri:**
-- [ ] Demo PR'ları hazır ve en az 2 kez prova edilmiş
-- [ ] Ollama ile çevrimdışı yedek çalışıyor
-- [ ] Kayıtlı yedek video (donanım veya Ollama sorununa karşı)
-- [ ] Tek sayfalık sonuç grafiği (RQ1 eğrisi + RQ2 sonucu)
+GitHub yorumlarında LLM kapalıdır; LLM bulguları Ollama'lı bir makinede `aegis review` ile yerelde gösterilir. Bant eşikleri sabit değildir, %40 LLM bütçesine göre modelin doğrulama skorlarından gelir.
 
 ---
 
